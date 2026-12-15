@@ -1,12 +1,12 @@
 [
   {
     "date": "2026-12-15",
-    "sentiment_score": -0.1867,
-    "sentiment_index_100": 40.7,
+    "sentiment_score": -0.1744,
+    "sentiment_index_100": 41.3,
     "headline_count": 70,
     "kr_count": 35,
     "en_count": 35,
     "bullish_pct": 17.1,
-    "bearish_pct": 42.9
+    "bearish_pct": 41.4
   }
 ]
