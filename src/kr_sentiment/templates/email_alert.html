@@ -1,0 +1,597 @@
+{# Korean Market Sentiment Monitor (KMSI) — Event-Driven Extreme Sentiment / Regime Transition Alert (100% Inline CSS, Table-Based) #}
+{%- macro fmt_signed(val, dp=2, suffix='') -%}
+  {%- if val is undefined or val is none or val == '' -%}—{%- elif val is number -%}{{ ("{:+." ~ dp ~ "f}").format(val) }}{{ suffix }}{%- else -%}{{ val }}{%- endif -%}
+{%- endmacro -%}
+{%- macro fmt_signed_comma(val, dp=1, suffix='') -%}
+  {%- if val is undefined or val is none or val == '' -%}—{%- elif val is number -%}{{ ("{:+," ~ "." ~ dp ~ "f}").format(val) }}{{ suffix }}{%- else -%}{{ val }}{%- endif -%}
+{%- endmacro -%}
+{%- macro fmt_num(val, dp=2, suffix='') -%}
+  {%- if val is undefined or val is none or val == '' -%}—{%- elif val is number -%}{{ ("{:." ~ dp ~ "f}").format(val) }}{{ suffix }}{%- else -%}{{ val }}{%- endif -%}
+{%- endmacro -%}
+{%- macro fmt_comma(val, dp=1, suffix='') -%}
+  {%- if val is undefined or val is none or val == '' -%}—{%- elif val is number -%}{{ ("{:," ~ "." ~ dp ~ "f}").format(val) }}{{ suffix }}{%- else -%}{{ val }}{%- endif -%}
+{%- endmacro -%}
+{%- macro fmt_pctile(val) -%}
+  {%- if val is undefined or val is none or val == '' -%}—{%- elif val is number -%}
+    {%- set n = val | round(0) | int -%}
+    {%- set m100 = n % 100 -%}
+    {%- if m100 in [11, 12, 13] -%}{{ n }}th
+    {%- elif n % 10 == 1 -%}{{ n }}st
+    {%- elif n % 10 == 2 -%}{{ n }}nd
+    {%- elif n % 10 == 3 -%}{{ n }}rd
+    {%- else -%}{{ n }}th{%- endif -%}
+  {%- else -%}{{ val }}{%- endif -%}
+{%- endmacro -%}
+{%- macro delta_color(val, dark=false, invert=false) -%}
+  {%- if val is undefined or val is none or (val is not number) -%}{{ '#94A3B8' if dark else '#64748B' }}
+  {%- else -%}
+    {%- set v = (-val) if invert else val -%}
+    {%- if v > 0 -%}{{ '#34D399' if dark else '#15803D' }}
+    {%- elif v < 0 -%}{{ '#F87171' if dark else '#B91C1C' }}
+    {%- else -%}{{ '#94A3B8' if dark else '#64748B' }}{%- endif -%}
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro tone_fg(t, dark=false) -%}
+  {%- set tl = (t | default('neutral', true)) | lower -%}
+  {%- if tl == 'bullish' -%}{{ '#34D399' if dark else '#15803D' }}
+  {%- elif tl == 'caution' -%}{{ '#FBBF24' if dark else '#B45309' }}
+  {%- elif tl == 'bearish' -%}{{ '#F87171' if dark else '#B91C1C' }}
+  {%- else -%}{{ '#CBD5E1' if dark else '#4E5E73' }}{%- endif -%}
+{%- endmacro -%}
+{%- macro tone_bg(t, dark=false) -%}
+  {%- set tl = (t | default('neutral', true)) | lower -%}
+  {%- if tl == 'bullish' -%}{{ '#0F2E22' if dark else '#ECFDF3' }}
+  {%- elif tl == 'caution' -%}{{ '#3B280D' if dark else '#FFFBEB' }}
+  {%- elif tl == 'bearish' -%}{{ '#3B1219' if dark else '#FEF2F2' }}
+  {%- else -%}{{ '#1E293B' if dark else '#F1F5F9' }}{%- endif -%}
+{%- endmacro -%}
+{%- macro tone_bd(t, dark=false) -%}
+  {%- set tl = (t | default('neutral', true)) | lower -%}
+  {%- if tl == 'bullish' -%}{{ '#1F6E4A' if dark else '#BBF7D0' }}
+  {%- elif tl == 'caution' -%}{{ '#92400E' if dark else '#FDE68A' }}
+  {%- elif tl == 'bearish' -%}{{ '#991B1B' if dark else '#FECACA' }}
+  {%- else -%}{{ '#334155' if dark else '#CBD5E1' }}{%- endif -%}
+{%- endmacro -%}
+{%- macro tone_glyph(t) -%}
+  {%- set tl = (t | default('neutral', true)) | lower -%}
+  {%- if tl == 'bullish' -%}&#9650;{%- elif tl == 'caution' -%}&#9670;{%- elif tl == 'bearish' -%}&#9660;{%- else -%}&#9679;{%- endif -%}
+{%- endmacro -%}
+{%- macro sev_accent_hex(s) -%}
+  {%- set su = (s | default('INFO', true)) | upper -%}
+  {%- if su == 'CRITICAL' -%}#B91C1C{%- elif su == 'WARNING' -%}#D97706{%- else -%}#0F3557{%- endif -%}
+{%- endmacro -%}
+{%- macro sev_bg_hex(s) -%}
+  {%- set su = (s | default('INFO', true)) | upper -%}
+  {%- if su == 'CRITICAL' -%}#FEF2F2{%- elif su == 'WARNING' -%}#FFFBEB{%- else -%}#EFF6FF{%- endif -%}
+{%- endmacro -%}
+{%- macro sev_bd_hex(s) -%}
+  {%- set su = (s | default('INFO', true)) | upper -%}
+  {%- if su == 'CRITICAL' -%}#FECACA{%- elif su == 'WARNING' -%}#FDE68A{%- else -%}#BFDBFE{%- endif -%}
+{%- endmacro -%}
+{%- macro sev_ink_hex(s) -%}
+  {%- set su = (s | default('INFO', true)) | upper -%}
+  {%- if su == 'CRITICAL' -%}#991B1B{%- elif su == 'WARNING' -%}#92400E{%- else -%}#0F3557{%- endif -%}
+{%- endmacro -%}
+{%- macro pillar_swatch(pid, idx) -%}
+  {%- set p = (pid | default('', true)) | lower -%}
+  {%- if 'market' in p or 'internal' in p -%}#1D4ED8
+  {%- elif 'retail' in p or 'macro' in p -%}#D97706
+  {%- elif 'search' in p or 'news' in p -%}#0D9488
+  {%- else -%}{{ ['#1D4ED8', '#D97706', '#0D9488'][idx % 3] }}{%- endif -%}
+{%- endmacro -%}
+
+{%- set title_str = project_title if (project_title is defined and project_title) else 'Korean Market Sentiment Monitor (KMSI)' -%}
+{%- set dash_href = dashboard_url if (dashboard_url is defined and dashboard_url) else 'https://msmwong.github.io/korean-market-sentiment/' -%}
+{%- set sev = (alert_severity | default('INFO', true)) | upper -%}
+{%- set sev_accent = sev_accent_hex(sev) -%}
+{%- set sev_banner_text = '#FCA5A5' if sev == 'CRITICAL' else ('#FCD34D' if sev == 'WARNING' else '#2DD4BF') -%}
+{%- set r_tone = (regime_tone | default('neutral', true)) | lower -%}
+{%- set r_label = regime_label if (regime_label is defined and regime_label) else 'Neutral / Balanced' -%}
+{%- set trig_list = triggers if (triggers is defined and triggers) else [] -%}
+{%- set ms = market_snapshot if (market_snapshot is defined and market_snapshot) else {} -%}
+{%- set krx = krx_live_flows if (krx_live_flows is defined and krx_live_flows) else {} -%}
+{%- set np = news_pulse if (news_pulse is defined and news_pulse) else {} -%}
+{%- set cc = contrarian_context if (contrarian_context is defined and contrarian_context) else {} -%}
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>[KMSI {{ sev }} Alert {{ as_of_date | default('', true) }}] {{ alert_headline | default('Korean Market Sentiment Alert', true) }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#EEF2F6;color:#0B1E36;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <!-- Inbox Preheader -->
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#EEF2F6;">
+    [{{ sev }}] {{ alert_headline | default('KMSI Sentiment Alert', true) }} ({{ as_of_date | default('', true) }}) | KMSI {{ fmt_signed(kmsi_score, 2, 'σ') }} ({{ fmt_num(kmsi_index, 1) }}/100) | {{ trig_list | length }} condition(s) triggered.
+  </div>
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EEF2F6;margin:0;padding:20px 10px;">
+    <tr>
+      <td align="center" valign="top">
+        <!-- Main 640px Institutional Alert Container -->
+        <table role="presentation" width="640" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;background-color:#FFFFFF;border:1px solid #D5DEE8;border-radius:8px;overflow:hidden;border-collapse:separate;">
+
+          <!-- 1. SEVERITY ALERT MASTHEAD BANNER -->
+          <tr>
+            <td style="background-color:#0B1E36;padding:20px 24px 18px 24px;border-top:5px solid {{ sev_accent }};border-bottom:2px solid {{ sev_accent }};">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td valign="top">
+                    <div style="font-size:11px;line-height:14px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:{{ sev_banner_text }};">
+                      &#9888; EVENT-DRIVEN SENTIMENT ALERT &middot; {{ title_str | upper }}
+                    </div>
+                    <div style="font-size:20px;line-height:26px;font-weight:700;letter-spacing:-0.3px;color:#FFFFFF;margin-top:6px;">
+                      {{ alert_headline | default('Extreme Korean Market Sentiment Condition Triggered', true) }}
+                    </div>
+                    <div style="font-size:12px;line-height:17px;color:#A8BDD4;margin-top:6px;">
+                      As-Of: <strong style="color:#FFFFFF;">{{ as_of_date | default('—', true) }}</strong> &nbsp;&bull;&nbsp; Generated: {{ generated_at_hkt | default('—', true) }}
+                    </div>
+                  </td>
+                  <td align="right" valign="top" style="padding-left:10px;white-space:nowrap;">
+                    <span style="display:inline-block;background-color:{{ sev_accent }};color:#FFFFFF;border-radius:4px;padding:5px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;font-weight:700;letter-spacing:0.8px;">
+                      {{ sev }}
+                    </span>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;color:#CBD5E1;margin-top:5px;text-align:right;">
+                      {{ trig_list | length }} TRIGGER{{ 'S' if (trig_list | length) != 1 else '' }}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 2. REGIME TRANSITION COMPARISON STRIP (WHEN PREVIOUS STATE PRESENT) -->
+          {% if (previous_regime is defined and previous_regime) or (previous_kmsi_score is defined and previous_kmsi_score is not none) %}
+          <tr>
+            <td style="padding:18px 24px 4px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAFC;border:1px solid #DCE3EC;border-radius:6px;border-collapse:separate;">
+                <tr>
+                  <td width="44%" valign="middle" style="padding:11px 14px;">
+                    <div style="font-size:9px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;color:#4E5E73;">PREVIOUS STATE</div>
+                    <div style="font-size:13px;font-weight:700;color:#273B53;margin-top:3px;">
+                      {{ previous_regime | default('Prior Session', true) }}
+                    </div>
+                    {% if previous_kmsi_score is defined and previous_kmsi_score is not none %}
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;color:#4E5E73;margin-top:2px;">
+                      KMSI {{ fmt_signed(previous_kmsi_score, 2, 'σ') }}
+                    </div>
+                    {% endif %}
+                  </td>
+                  <td width="12%" align="center" valign="middle" style="font-size:18px;font-weight:700;color:{{ sev_accent }};">
+                    &rarr;
+                  </td>
+                  <td width="44%" valign="middle" style="padding:11px 14px;background-color:{{ sev_bg_hex(sev) }};border-left:1px solid {{ sev_bd_hex(sev) }};">
+                    <div style="font-size:9px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;color:{{ sev_ink_hex(sev) }};">CURRENT REGIME</div>
+                    <div style="font-size:13px;font-weight:700;color:#0B1E36;margin-top:3px;">
+                      {{ tone_glyph(r_tone) }} {{ r_label }}
+                    </div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:{{ sev_ink_hex(sev) }};margin-top:2px;">
+                      KMSI {{ fmt_signed(kmsi_score, 2, 'σ') }} &middot; {{ fmt_num(kmsi_index, 1) }}/100
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+
+          <!-- 3. TRIGGERED CONDITION CARDS -->
+          <tr>
+            <td style="padding:16px 24px 6px 24px;background-color:#FFFFFF;">
+              <div style="font-size:11px;line-height:14px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#4E5E73;margin-bottom:10px;">
+                TRIGGERED ALERT CONDITIONS ({{ as_of_date | default('—', true) }})
+              </div>
+
+              {% for t in trig_list %}
+              {%- set t_sev = (t.severity | default(sev, true)) | upper -%}
+              {%- set t_acc = sev_accent_hex(t_sev) -%}
+              {%- set t_bg = sev_bg_hex(t_sev) -%}
+              {%- set t_bd = sev_bd_hex(t_sev) -%}
+              {%- set t_ink = sev_ink_hex(t_sev) -%}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:12px;background-color:{{ t_bg }};border:1px solid {{ t_bd }};border-left:4px solid {{ t_acc }};border-radius:6px;border-collapse:separate;">
+                <tr>
+                  <td style="padding:12px 14px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td valign="middle">
+                          {% if t.code %}
+                          <span style="display:inline-block;padding:2px 7px;border-radius:4px;background-color:{{ t_acc }};color:#FFFFFF;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;font-weight:700;letter-spacing:0.5px;vertical-align:middle;">
+                            {{ t.code }}
+                          </span>
+                          {% endif %}
+                          <span style="display:inline-block;{% if t.code %}margin-left:7px;{% endif %}font-size:13px;line-height:18px;font-weight:700;color:#0B1E36;vertical-align:middle;">
+                            {{ t.title | default('Sentiment Threshold Breach', true) }}
+                          </span>
+                        </td>
+                        <td align="right" valign="middle" style="white-space:nowrap;padding-left:8px;">
+                          <span style="display:inline-block;padding:2px 7px;border-radius:4px;background-color:#FFFFFF;border:1px solid {{ t_bd }};color:{{ t_ink }};font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;font-weight:700;letter-spacing:0.4px;">
+                            {{ t_sev }}
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+                    {% if t.detail %}
+                    <div style="font-size:12px;line-height:17px;color:#273B53;margin-top:8px;">
+                      {{ t.detail }}
+                    </div>
+                    {% endif %}
+                  </td>
+                </tr>
+              </table>
+              {% else %}
+              <div style="padding:12px 14px;margin-bottom:12px;background-color:#F8FAFC;border:1px solid #DCE3EC;border-radius:6px;font-size:12px;color:#4E5E73;">
+                No explicit threshold triggers listed for {{ as_of_date | default('this alert', true) }}.
+              </div>
+              {% endfor %}
+            </td>
+          </tr>
+
+          <!-- 4. HEADLINE KMSI TELEMETRY & CONTRARIAN TAKEAWAY -->
+          <tr>
+            <td style="padding:4px 24px 16px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0F2947;border:1px solid #1C3B63;border-radius:6px;border-collapse:separate;">
+                <tr>
+                  <td style="padding:14px 16px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td width="52%" valign="middle" style="padding-right:12px;border-right:1px solid #1F4068;">
+                          <div style="font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#93C5FD;">HEADLINE KMSI</div>
+                          <div style="margin-top:4px;">
+                            <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:26px;font-weight:700;color:#FFFFFF;vertical-align:middle;">{{ fmt_signed(kmsi_score, 2, 'σ') }}</span>
+                            <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:{{ delta_color(kmsi_wow_delta, true) }};margin-left:8px;vertical-align:middle;">
+                              {{ fmt_signed(kmsi_wow_delta) }} WoW
+                            </span>
+                          </div>
+                          <div style="margin-top:6px;">
+                            <span style="display:inline-block;padding:2px 8px;border-radius:4px;background-color:{{ tone_bg(r_tone, true) }};border:1px solid {{ tone_bd(r_tone, true) }};color:{{ tone_fg(r_tone, true) }};font-size:11px;font-weight:700;">
+                              {{ tone_glyph(r_tone) }} {{ r_label }}
+                            </span>
+                          </div>
+                        </td>
+                        <td width="48%" valign="middle" style="padding-left:14px;">
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                            <tr>
+                              <td style="font-size:11px;color:#A8BDD4;padding-bottom:4px;">Fear &amp; Greed</td>
+                              <td align="right" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:#FFFFFF;padding-bottom:4px;">
+                                {{ fmt_num(kmsi_index, 1) }} / 100
+                              </td>
+                            </tr>
+                            <tr>
+                              <td style="font-size:11px;color:#A8BDD4;padding:4px 0;border-top:1px solid #1F4068;">Momentum / MoM</td>
+                              <td align="right" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:{{ delta_color(kmsi_momentum, true) }};padding:4px 0;border-top:1px solid #1F4068;">
+                                {{ fmt_signed(kmsi_momentum, 2, 'σ') }} <span style="font-weight:400;color:#A8BDD4;">({{ fmt_signed(kmsi_mom_delta) }})</span>
+                              </td>
+                            </tr>
+                            <tr>
+                              <td style="font-size:11px;color:#A8BDD4;padding-top:4px;border-top:1px solid #1F4068;">5Y / All Pct</td>
+                              <td align="right" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:#FFFFFF;padding-top:4px;border-top:1px solid #1F4068;">
+                                {{ fmt_pctile(kmsi_percentile_5y) }} <span style="color:#64748B;">/</span> <span style="color:#CBD5E1;">{{ fmt_pctile(kmsi_percentile_all) }}</span>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              {% if contrarian_summary is defined and contrarian_summary %}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:12px;background-color:#F4F7FB;border:1px solid #D5DEE8;border-left:4px solid {{ sev_accent }};border-radius:6px;border-collapse:separate;">
+                <tr>
+                  <td style="padding:11px 14px;">
+                    <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:{{ sev_ink_hex(sev) }};">
+                      CONTRARIAN IMPLICATION
+                    </div>
+                    <div style="font-size:12px;line-height:17px;color:#273B53;margin-top:4px;">
+                      {{ contrarian_summary }}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+              {% endif %}
+            </td>
+          </tr>
+
+          <!-- 5. THREE-PILLAR SNAPSHOT TABLE -->
+          <tr>
+            <td style="padding:0 24px 16px 24px;background-color:#FFFFFF;">
+              <div style="font-size:13px;font-weight:700;color:#0B1E36;margin-bottom:7px;">
+                3-Pillar Sentiment Snapshot
+              </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;border:1px solid #DCE3EC;font-size:12px;">
+                <thead>
+                  <tr style="background-color:#0B1E36;color:#E2E8F0;">
+                    <th align="left" style="padding:7px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid {{ sev_accent }};">Pillar</th>
+                    <th align="right" style="padding:7px 7px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid {{ sev_accent }};">Wt</th>
+                    <th align="right" style="padding:7px 7px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid {{ sev_accent }};">Score</th>
+                    <th align="right" style="padding:7px 7px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid {{ sev_accent }};">1W &Delta;</th>
+                    <th align="right" style="padding:7px 7px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid {{ sev_accent }};">Pct</th>
+                    <th align="right" style="padding:7px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid {{ sev_accent }};">Tone</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for p in (pillars | default([], true)) %}
+                  {%- set sw = pillar_swatch(p.id, loop.index0) -%}
+                  {%- set ptone = (p.tone | default('neutral', true)) | lower -%}
+                  {%- set rbg = '#F8FAFC' if loop.index is even else '#FFFFFF' -%}
+                  <tr style="background-color:{{ rbg }};">
+                    <td style="padding:8px 10px;border-bottom:1px solid #E5EAF0;vertical-align:middle;">
+                      <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background-color:{{ sw }};margin-right:7px;vertical-align:middle;">&nbsp;</span>
+                      <span style="font-size:12px;font-weight:700;color:#0B1E36;vertical-align:middle;">{{ p.name | default(p.id | default('Pillar ' ~ loop.index, true), true) }}</span>
+                    </td>
+                    <td align="right" style="padding:8px 7px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:11px;color:#4E5E73;white-space:nowrap;">
+                      {{ fmt_num(p.weight_pct, 0, '%') }}
+                    </td>
+                    <td align="right" style="padding:8px 7px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:#0B1E36;white-space:nowrap;">
+                      {{ fmt_signed(p.score, 2, 'σ') }}
+                    </td>
+                    <td align="right" style="padding:8px 7px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:{{ delta_color(p.wow, false) }};white-space:nowrap;">
+                      {{ fmt_signed(p.wow) }}
+                    </td>
+                    <td align="right" style="padding:8px 7px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;color:#273B53;white-space:nowrap;">
+                      {{ fmt_pctile(p.percentile) }}
+                    </td>
+                    <td align="right" style="padding:8px 10px;border-bottom:1px solid #E5EAF0;white-space:nowrap;">
+                      <span style="display:inline-block;padding:2px 6px;border-radius:4px;background-color:{{ tone_bg(ptone, false) }};border:1px solid {{ tone_bd(ptone, false) }};color:{{ tone_fg(ptone, false) }};font-size:10px;font-weight:700;text-transform:uppercase;">
+                        {{ tone_glyph(ptone) }} {{ ptone }}
+                      </span>
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr>
+                    <td colspan="6" style="padding:10px;text-align:center;font-size:12px;color:#4E5E73;">Pillar snapshot unavailable.</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 6. COMPACT MARKET TAPE & LIVE KRX INVESTOR FLOWS -->
+          {% if ms or (krx and (krx.kospi is defined or krx.kosdaq is defined)) %}
+          <tr>
+            <td style="padding:0 24px 16px 24px;background-color:#FFFFFF;">
+              {% if ms %}
+              <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#4E5E73;margin-bottom:7px;">
+                KOREA MARKET TAPE &amp; MACRO BACKDROP
+              </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;border:1px solid #DCE3EC;background-color:#F8FAFC;margin-bottom:10px;">
+                <tr>
+                  <td width="25%" align="center" style="padding:9px 5px;border-right:1px solid #DCE3EC;border-bottom:1px solid #DCE3EC;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">KOSPI</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;font-weight:700;color:#0B1E36;margin-top:2px;">{{ fmt_comma(ms.kospi_close, 1) }}</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;font-weight:700;color:{{ delta_color(ms.kospi_1d_pct, false) }};">{{ fmt_signed(ms.kospi_1d_pct, 1, '%') }} 1D</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:9px;color:#4E5E73;">1M {{ fmt_signed(ms.kospi_1m_pct, 1, '%') }} &middot; YTD {{ fmt_signed(ms.kospi_ytd_pct, 1, '%') }}</div>
+                  </td>
+                  <td width="25%" align="center" style="padding:9px 5px;border-right:1px solid #DCE3EC;border-bottom:1px solid #DCE3EC;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">KOSDAQ</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;font-weight:700;color:#0B1E36;margin-top:2px;">{{ fmt_comma(ms.kosdaq_close, 1) }}</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;font-weight:700;color:{{ delta_color(ms.kosdaq_1d_pct, false) }};">{{ fmt_signed(ms.kosdaq_1d_pct, 1, '%') }} 1D</div>
+                  </td>
+                  <td width="25%" align="center" style="padding:9px 5px;border-right:1px solid #DCE3EC;border-bottom:1px solid #DCE3EC;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">USD / KRW</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;font-weight:700;color:#0B1E36;margin-top:2px;">{{ fmt_comma(ms.usdkrw, 1) }}</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;font-weight:700;color:{{ delta_color(ms.usdkrw_1m_pct, false, true) }};">{{ fmt_signed(ms.usdkrw_1m_pct, 1, '%') }} 1M</div>
+                  </td>
+                  <td width="25%" align="center" style="padding:9px 5px;border-bottom:1px solid #DCE3EC;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">EWY / 20D VOL</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;font-weight:700;color:#0B1E36;margin-top:2px;">{% if ms.ewy_close is defined and ms.ewy_close is number %}${{ fmt_num(ms.ewy_close, 2) }}{% else %}—{% endif %}</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;color:#4E5E73;">Vol {{ fmt_num(ms.kospi_vol_20d, 1, '%') }}</div>
+                  </td>
+                </tr>
+                <tr style="background-color:#FFFFFF;">
+                  <td width="25%" align="center" style="padding:8px 5px;border-right:1px solid #DCE3EC;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">KTB 10Y / 3Y</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;font-weight:700;color:#0B1E36;margin-top:2px;">{{ fmt_num(ms.ktb_10y, 2, '%') }} / {{ fmt_num(ms.ktb_3y, 2, '%') }}</div>
+                  </td>
+                  <td width="25%" align="center" style="padding:8px 5px;border-right:1px solid #DCE3EC;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">10Y&ndash;3Y SPREAD</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;font-weight:700;color:#0F3557;margin-top:2px;">{{ fmt_signed(ms.ktb_spread_bps, 1, ' bps') }}</div>
+                  </td>
+                  <td width="25%" align="center" style="padding:8px 5px;border-right:1px solid #DCE3EC;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">CCSI / BSI</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;font-weight:700;color:#0B1E36;margin-top:2px;">{{ fmt_num(ms.ccsi_latest, 1) }} / {{ fmt_num(ms.bsi_latest, 1) }}</div>
+                  </td>
+                  <td width="25%" align="center" style="padding:8px 5px;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">EXPORTS YOY</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;font-weight:700;color:{{ delta_color(ms.exports_yoy_pct, false) }};margin-top:2px;">{{ fmt_signed(ms.exports_yoy_pct, 1, '%') }}</div>
+                  </td>
+                </tr>
+              </table>
+              {% endif %}
+
+              {% if krx and (krx.kospi is defined or krx.kosdaq is defined) %}
+              {%- set fk = krx.kospi if (krx.kospi is defined and krx.kospi) else {} -%}
+              {%- set fq = krx.kosdaq if (krx.kosdaq is defined and krx.kosdaq) else {} -%}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;border:1px solid #DCE3EC;font-size:11px;">
+                <tr style="background-color:#EEF2F6;color:#273B53;border-bottom:1px solid #C4CFDD;">
+                  <td style="padding:6px 10px;font-size:10px;font-weight:700;text-transform:uppercase;">KRX Live Flows ({{ krx.bizdate | default('Latest', true) }} &middot; KRW bn)</td>
+                  <td align="right" style="padding:6px 8px;font-size:10px;font-weight:700;text-transform:uppercase;">Retail</td>
+                  <td align="right" style="padding:6px 8px;font-size:10px;font-weight:700;text-transform:uppercase;">Foreign</td>
+                  <td align="right" style="padding:6px 10px;font-size:10px;font-weight:700;text-transform:uppercase;">Inst</td>
+                </tr>
+                <tr style="background-color:#FFFFFF;">
+                  <td style="padding:6px 10px;border-bottom:1px solid #E5EAF0;font-weight:700;color:#0B1E36;">KOSPI</td>
+                  <td align="right" style="padding:6px 8px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:700;color:{{ delta_color(fk.personal_bn_krw, false) }};">{{ fmt_signed_comma(fk.personal_bn_krw, 1) }}</td>
+                  <td align="right" style="padding:6px 8px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:700;color:{{ delta_color(fk.foreign_bn_krw, false) }};">{{ fmt_signed_comma(fk.foreign_bn_krw, 1) }}</td>
+                  <td align="right" style="padding:6px 10px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:700;color:{{ delta_color(fk.institutional_bn_krw, false) }};">{{ fmt_signed_comma(fk.institutional_bn_krw, 1) }}</td>
+                </tr>
+                <tr style="background-color:#F8FAFC;">
+                  <td style="padding:6px 10px;font-weight:700;color:#0B1E36;">KOSDAQ</td>
+                  <td align="right" style="padding:6px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:700;color:{{ delta_color(fq.personal_bn_krw, false) }};">{{ fmt_signed_comma(fq.personal_bn_krw, 1) }}</td>
+                  <td align="right" style="padding:6px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:700;color:{{ delta_color(fq.foreign_bn_krw, false) }};">{{ fmt_signed_comma(fq.foreign_bn_krw, 1) }}</td>
+                  <td align="right" style="padding:6px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:700;color:{{ delta_color(fq.institutional_bn_krw, false) }};">{{ fmt_signed_comma(fq.institutional_bn_krw, 1) }}</td>
+                </tr>
+              </table>
+              {% endif %}
+            </td>
+          </tr>
+          {% endif %}
+
+          <!-- 7. TOP CONTRIBUTING COMPONENTS & BILINGUAL NEWS PULSE -->
+          {% if top_components is defined and top_components %}
+          <tr>
+            <td style="padding:0 24px 16px 24px;background-color:#FFFFFF;">
+              <div style="font-size:12px;font-weight:700;color:#0B1E36;margin-bottom:6px;">
+                Key Component Drivers
+              </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;border:1px solid #DCE3EC;font-size:11px;">
+                <thead>
+                  <tr style="background-color:#EEF2F6;color:#273B53;border-bottom:1px solid #C4CFDD;">
+                    <th align="left" style="padding:6px 10px;font-size:10px;font-weight:700;text-transform:uppercase;">Component</th>
+                    <th align="left" style="padding:6px 8px;font-size:10px;font-weight:700;text-transform:uppercase;">Pillar</th>
+                    <th align="right" style="padding:6px 8px;font-size:10px;font-weight:700;text-transform:uppercase;">Latest Z</th>
+                    <th align="right" style="padding:6px 8px;font-size:10px;font-weight:700;text-transform:uppercase;">1W &Delta;</th>
+                    <th align="right" style="padding:6px 10px;font-size:10px;font-weight:700;text-transform:uppercase;">5Y Pct</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for c in top_components[:6] %}
+                  {%- set mbg = '#F8FAFC' if loop.index is even else '#FFFFFF' -%}
+                  <tr style="background-color:{{ mbg }};">
+                    <td style="padding:6px 10px;border-bottom:1px solid #E5EAF0;font-weight:600;color:#0B1E36;">{{ c.name | default('—', true) }}</td>
+                    <td style="padding:6px 8px;border-bottom:1px solid #E5EAF0;color:#4E5E73;">{{ c.pillar_label | default('—', true) }}</td>
+                    <td align="right" style="padding:6px 8px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:700;color:{{ delta_color(c.latest_z, false) }};white-space:nowrap;">{{ fmt_signed(c.latest_z, 2, 'σ') }}</td>
+                    <td align="right" style="padding:6px 8px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:700;color:{{ delta_color(c.wow_delta, false) }};white-space:nowrap;">{{ fmt_signed(c.wow_delta) }}</td>
+                    <td align="right" style="padding:6px 10px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color:#273B53;white-space:nowrap;">{{ fmt_pctile(c.percentile_5y) }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+
+          {% if np %}
+          {%- set np_tone = (np.sentiment_tone | default('neutral', true)) | lower -%}
+          <tr>
+            <td style="padding:0 24px 16px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #DCE3EC;border-radius:6px;border-collapse:separate;overflow:hidden;">
+                <tr>
+                  <td style="padding:9px 14px;background-color:#EEF2F6;border-bottom:1px solid #DCE3EC;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td valign="middle">
+                          <span style="font-size:10px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;color:#0D9488;">LIVE NEWS PULSE</span>
+                          <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;color:#0B1E36;font-weight:700;margin-left:8px;">{{ fmt_num(np.sentiment_index_100, 1) }}/100</span>
+                          <span style="font-size:11px;color:#4E5E73;margin-left:6px;">({{ np.headline_count | default(0, true) }} headlines &middot; Bull {{ fmt_num(np.bullish_pct, 0, '%') }} / Neu {{ fmt_num(np.neutral_pct, 0, '%') }} / Bear {{ fmt_num(np.bearish_pct, 0, '%') }})</span>
+                        </td>
+                        <td align="right" valign="middle" style="white-space:nowrap;">
+                          <span style="display:inline-block;padding:2px 7px;border-radius:4px;background-color:{{ tone_bg(np_tone, false) }};border:1px solid {{ tone_bd(np_tone, false) }};color:{{ tone_fg(np_tone, false) }};font-size:10px;font-weight:700;">
+                            {{ tone_glyph(np_tone) }} {{ np.sentiment_label | default('Neutral', true) }}
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                {% if np.top_headlines is defined and np.top_headlines %}
+                <tr>
+                  <td style="padding:4px 14px 6px 14px;background-color:#FFFFFF;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      {% for h in np.top_headlines[:5] %}
+                      {%- set htone = (h.tone | default('neutral', true)) | lower -%}
+                      {%- set hlang = (h.lang | default('EN', true)) | upper -%}
+                      <tr>
+                        <td style="padding:5px 0;{% if not loop.last %}border-bottom:1px solid #EEF2F6;{% endif %}font-size:11px;line-height:15px;">
+                          <span style="display:inline-block;padding:1px 4px;border-radius:3px;background-color:#EEF2F6;border:1px solid #C4CFDD;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:9px;font-weight:700;color:#0F3557;margin-right:5px;">{{ 'KR' if hlang in ['KO', 'KR'] else hlang }}</span>
+                          {% if h.url %}
+                          <a href="{{ h.url }}" target="_blank" style="font-weight:600;color:#0B1E36;text-decoration:none;">{{ h.title | default('Headline', true) }}</a>
+                          {% else %}
+                          <span style="font-weight:600;color:#0B1E36;">{{ h.title | default('Headline', true) }}</span>
+                          {% endif %}
+                          <span style="color:#4E5E73;"> &mdash; {{ h.source | default('', true) }}</span>
+                          <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:10px;font-weight:700;color:{{ tone_fg(htone, false) }};margin-left:4px;">[{{ fmt_signed(h.score, 2) }}]</span>
+                        </td>
+                      </tr>
+                      {% endfor %}
+                    </table>
+                  </td>
+                </tr>
+                {% endif %}
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+
+          <!-- 8. CONTRARIAN HISTORICAL FORWARD-RETURN CONTEXT -->
+          {% if cc %}
+          <tr>
+            <td style="padding:0 24px 20px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;border:1px solid #DCE3EC;border-radius:6px;overflow:hidden;">
+                <tr>
+                  <td colspan="5" style="padding:9px 14px;background-color:#EEF2F6;border-bottom:1px solid #DCE3EC;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#0F3557;">
+                          CONTRARIAN HISTORICAL CONTEXT
+                        </td>
+                        <td align="right" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;font-weight:700;color:#0B1E36;">
+                          {{ cc.bucket_label | default('Active Bucket', true) }}{% if cc.sample_count is defined and cc.sample_count is not none %} <span style="color:#4E5E73;font-weight:400;">(n={{ cc.sample_count }})</span>{% endif %}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr style="background-color:#FFFFFF;">
+                  <td width="20%" align="center" style="padding:10px 4px;border-right:1px solid #E5EAF0;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">KOSPI 1M</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;margin-top:2px;color:{{ delta_color(cc.kospi_1m_mean, false) }};">{{ fmt_signed(cc.kospi_1m_mean, 1, '%') }}</div>
+                  </td>
+                  <td width="20%" align="center" style="padding:10px 4px;border-right:1px solid #E5EAF0;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">KOSPI 3M</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;margin-top:2px;color:{{ delta_color(cc.kospi_3m_mean, false) }};">{{ fmt_signed(cc.kospi_3m_mean, 1, '%') }}</div>
+                  </td>
+                  <td width="20%" align="center" style="padding:10px 4px;border-right:1px solid #E5EAF0;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">KOSPI 3M HIT</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;margin-top:2px;color:#0F3557;">{{ fmt_num(cc.kospi_3m_hit_rate, 0, '%') }}</div>
+                  </td>
+                  <td width="20%" align="center" style="padding:10px 4px;border-right:1px solid #E5EAF0;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">KOSDAQ 3M</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;margin-top:2px;color:{{ delta_color(cc.kosdaq_3m_mean, false) }};">{{ fmt_signed(cc.kosdaq_3m_mean, 1, '%') }}</div>
+                  </td>
+                  <td width="20%" align="center" style="padding:10px 4px;">
+                    <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#4E5E73;">SEMIS 3M</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:700;margin-top:2px;color:{{ delta_color(cc.semi_3m_mean, false) }};">{{ fmt_signed(cc.semi_3m_mean, 1, '%') }}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+
+          <!-- 9. DASHBOARD CTA & INSTITUTIONAL DISCLOSURE FOOTER -->
+          <tr>
+            <td style="padding:16px 24px 20px 24px;background-color:#0B1E36;border-top:2px solid {{ sev_accent }};">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#132E52;border:1px solid #224675;border-radius:6px;margin-bottom:12px;">
+                <tr>
+                  <td style="padding:12px 14px;">
+                    <div style="font-size:12px;font-weight:700;color:#FFFFFF;">
+                      Inspect Full Korean Sentiment Breakdown in Live Terminal
+                    </div>
+                    <div style="font-size:11px;line-height:16px;color:#A8BDD4;margin-top:4px;">
+                      Review real-time KMSI &amp; 3-pillar divergences, 10-stock KRX breadth, Donghak Ants retail flow spikes, bilingual RSS sentiment, and historical regime outcomes.
+                    </div>
+                    <div style="margin-top:10px;">
+                      <a href="{{ dash_href }}" target="_blank" style="display:inline-block;padding:8px 14px;background-color:#FFFFFF;color:#0B1E36;text-decoration:none;font-weight:700;font-size:12px;border-radius:4px;">
+                        Open Live KMSI Dashboard &rarr;
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+              <div style="font-size:11px;line-height:16px;color:#94A3B8;">
+                <strong style="color:#CBD5E1;">Alert Disclosure:</strong> Automated SHA-256 deduplicated sentiment alert evaluated on daily KOSPI trading closes ({{ as_of_date | default('—', true) }}). Strictly causal quantitative research only &mdash; not investment advice.
+              </div>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

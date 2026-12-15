@@ -1,0 +1,3326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Korean Market Sentiment Monitor (KMSI) — Seoul Institutional Macro Terminal</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F3557'/%3E%3Cpath d='M5 22 L12 13 L18 17 L27 8' fill='none' stroke='%230D9488' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Strict Antigravity Host Theme Rule:
+       Zero root-level color fallback declarations in CSS.
+       All semantic & KMSI brand tokens are bootstrapped in JS via initSeoulTheme(). */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .surface-card {
+      background-color: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+    }
+    .surface-subtle {
+      background-color: var(--sidebar);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+    }
+    .border-hairline { border-color: var(--card-border); }
+    .border-ctrl { border-color: var(--border); }
+    .text-fg { color: var(--foreground); }
+    .text-muted { color: var(--muted-foreground); }
+    .link-ext { color: var(--link); text-decoration: none; }
+    .link-ext:hover { text-decoration: underline; }
+
+    /* Navigation Tabs */
+    .tab-btn {
+      position: relative;
+      padding: 11px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted-foreground);
+      white-space: nowrap;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      border-top: 0; border-left: 0; border-right: 0;
+      cursor: pointer;
+      transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+    .tab-btn:hover {
+      color: var(--foreground);
+      background-color: var(--accent);
+      border-radius: 6px 6px 0 0;
+    }
+    .tab-btn.active {
+      color: var(--foreground);
+      font-weight: 700;
+      border-bottom-color: var(--primary);
+    }
+
+    /* Segmented Pills & Controls */
+    .pill-track {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--sidebar);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .pill-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted-foreground);
+      border-radius: 5px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .pill-btn:hover { color: var(--foreground); background-color: var(--accent); }
+    .pill-btn.active {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--foreground);
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .ctrl-btn:hover { background-color: var(--accent); }
+    .ctrl-btn.active {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+
+    /* Adaptive Regime & Status Badges */
+    .badge-tone {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .tone-bullish {
+      color: var(--success);
+      background-color: color-mix(in srgb, var(--success) 13%, transparent);
+      border: 1px solid color-mix(in srgb, var(--success) 38%, transparent);
+    }
+    .tone-neutral {
+      color: var(--muted-foreground);
+      background-color: color-mix(in srgb, var(--muted-foreground) 13%, transparent);
+      border: 1px solid color-mix(in srgb, var(--muted-foreground) 38%, transparent);
+    }
+    .tone-caution {
+      color: var(--warning);
+      background-color: color-mix(in srgb, var(--warning) 13%, transparent);
+      border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
+    }
+    .tone-bearish {
+      color: var(--error);
+      background-color: color-mix(in srgb, var(--error) 13%, transparent);
+      border: 1px solid color-mix(in srgb, var(--error) 38%, transparent);
+    }
+
+    /* Interactive Legend Chips */
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--foreground);
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: transparent;
+      white-space: nowrap;
+      transition: opacity 140ms ease, background-color 140ms ease;
+    }
+    .legend-item:hover { background-color: var(--accent); }
+    .legend-item.dimmed { opacity: 0.35; text-decoration: line-through; }
+    .swatch-sq {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Quantitative Tables */
+    .quant-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .quant-table thead th {
+      background-color: var(--sidebar);
+      color: var(--muted-foreground);
+      font-weight: 700;
+      text-align: right;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    .quant-table thead th:first-child,
+    .quant-table tbody td:first-child { text-align: left; }
+    .quant-table tbody td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--card-border);
+      text-align: right;
+      white-space: nowrap;
+      color: var(--foreground);
+    }
+    .quant-table tbody tr:hover { background-color: var(--accent); }
+    .quant-table tbody tr.highlight-row {
+      background-color: color-mix(in srgb, var(--primary) 11%, transparent);
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background-color: var(--card);
+    }
+    .quant-table thead th.sticky-col {
+      background-color: var(--sidebar);
+      z-index: 3;
+    }
+    .quant-table tbody tr:hover td.sticky-col { background-color: var(--accent); }
+    .quant-table tbody tr.highlight-row td.sticky-col {
+      background-color: color-mix(in srgb, var(--primary) 11%, var(--card));
+    }
+    .sort-th { cursor: pointer; }
+    .sort-th:hover { color: var(--foreground); }
+
+    /* Floating Frosted Glass Tooltip */
+    .chart-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      background-color: color-mix(in srgb, var(--card) 94%, transparent);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      min-width: 220px;
+      max-width: 320px;
+      font-size: 12px;
+      color: var(--foreground);
+      box-shadow: 0 10px 26px rgba(11, 30, 54, 0.14);
+      display: none;
+    }
+
+    /* Search Input */
+    .search-input {
+      background-color: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      outline: none;
+      min-width: 190px;
+    }
+    .search-input:focus { border-color: var(--primary); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Hard Typography Floor: >= 12px everywhere including SVG text */
+    svg text { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="chart-tooltip" class="chart-tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <!-- ====================================================================
+       TOP MASTHEAD & 5-TAB NAVIGATION BAR
+       ==================================================================== -->
+  <header class="sticky top-0 z-40 border-b border-hairline" style="background-color: var(--card);">
+    <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-0">
+      <div class="flex flex-wrap items-start justify-between gap-3 pb-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded" style="background-color: var(--primary); color: var(--primary-foreground);">SEOUL MACRO QUANT</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-muted">KOREA MULTI-PILLAR SENTIMENT</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight mt-1 text-fg">
+            Korean Market Sentiment Monitor (KMSI)
+          </h1>
+          <div id="hdr-meta-strip" class="flex items-center gap-2 flex-wrap mt-1.5 text-xs text-muted font-mono-num">
+            <span>As-Of: —</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="hdr-regime-badge" class="badge-tone tone-neutral font-mono-num">● —</span>
+          <button id="theme-toggle-btn" type="button" class="ctrl-btn" onclick="toggleSeoulTheme()" title="Toggle Light (Seoul Paper) / Dark (Namsan Obsidian)">
+            <span id="theme-toggle-icon" aria-hidden="true">☾</span>
+            <span id="theme-toggle-label">Namsan Obsidian</span>
+          </button>
+          <button type="button" class="ctrl-btn" onclick="exportPayloadSnapshot()" title="Download KMSI JSON snapshot">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3M2.5 11.5v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.5"/></svg>
+            <span>JSON</span>
+          </button>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap -mb-px" aria-label="KMSI Dashboard Sections">
+        <button type="button" class="tab-btn active" data-tab="tab-overview" onclick="switchTab('tab-overview')">1. Headline KMSI &amp; 3-Pillar Overview</button>
+        <button type="button" class="tab-btn" data-tab="tab-internals" onclick="switchTab('tab-internals')">2. Market Internals &amp; 10-Stock Breadth</button>
+        <button type="button" class="tab-btn" data-tab="tab-flows" onclick="switchTab('tab-flows')">3. Donghak Ants Retail Flows &amp; Macro</button>
+        <button type="button" class="tab-btn" data-tab="tab-news" onclick="switchTab('tab-news')">4. Search Attention &amp; Bilingual News</button>
+        <button type="button" class="tab-btn" data-tab="tab-audit" onclick="switchTab('tab-audit')">5. Contrarian Regimes, Backtest &amp; Audit</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ====================================================================
+       MAIN CONTENT CONTAINER (Natural Vertical Flow, Max 1380px)
+       ==================================================================== -->
+  <main class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- ==================================================================
+         TAB 1: HEADLINE KMSI & 3-PILLAR OVERVIEW
+         ================================================================== -->
+    <section id="tab-overview" class="tab-panel active space-y-5">
+      <!-- Top 4 Executive Hero Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Headline KMSI Score -->
+        <div class="surface-card p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-muted">Headline KMSI (σ)</span>
+              <span id="kpi-regime-badge" class="badge-tone tone-neutral">—</span>
+            </div>
+            <div id="kpi-kmsi-score" class="font-mono-num text-3xl font-bold mt-2 text-fg">—</div>
+          </div>
+          <div id="kpi-kmsi-deltas" class="flex items-center gap-3 flex-wrap mt-3 pt-2.5 border-t border-hairline text-xs font-mono-num text-muted"></div>
+        </div>
+
+        <!-- Card 2: Fear & Greed Semi-Circular SVG Gauge -->
+        <div class="surface-card p-4 sm:p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-muted">Fear &amp; Greed Index</span>
+            <span class="text-xs font-mono-num text-muted">0–100 Scale</span>
+          </div>
+          <div id="kpi-gauge-wrap" class="w-full flex items-center justify-center mt-1"></div>
+        </div>
+
+        <!-- Card 3: Historical Percentile -->
+        <div class="surface-card p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-muted">Historical Percentile</span>
+            <div class="flex items-baseline gap-3 mt-2">
+              <span id="kpi-pct-5y" class="font-mono-num text-3xl font-bold text-fg">—</span>
+              <span class="text-xs font-semibold text-muted">5Y Rolling</span>
+            </div>
+            <div id="kpi-pct-bar" class="mt-3"></div>
+          </div>
+          <div id="kpi-pct-all" class="mt-3 pt-2.5 border-t border-hairline text-xs font-mono-num text-muted">All-Time: —</div>
+        </div>
+
+        <!-- Card 4: Sentiment Momentum -->
+        <div class="surface-card p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-muted">Momentum (21D RoC Z)</span>
+              <span id="kpi-mom-pill" class="badge-tone tone-neutral">—</span>
+            </div>
+            <div id="kpi-mom-val" class="font-mono-num text-3xl font-bold mt-2 text-fg">—</div>
+          </div>
+          <div id="kpi-mom-sub" class="mt-3 pt-2.5 border-t border-hairline text-xs text-muted">21-day change standardized over 252D causal window</div>
+        </div>
+      </div>
+
+      <!-- Compact Korea Market & Live KRX Flow Strip -->
+      <div id="t1-market-strip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+      <!-- Hero Synchronized 2-Panel Multi-Line KMSI & Momentum Chart -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">KMSI Composite, 3-Pillar Trajectory &amp; Sentiment Momentum</h2>
+            <p class="text-xs text-muted mt-0.5">Strictly causal 252D rolling z-score composite with ±1.5σ extreme bands, Korean macro milestones &amp; synchronized 21D momentum histogram</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div id="t1-range-bar" class="pill-track" role="group" aria-label="Timeframe selector"></div>
+            <button id="t1-kospi-btn" type="button" class="ctrl-btn" onclick="toggleKospiOverlay()">Overlay KOSPI</button>
+            <button id="t1-events-btn" type="button" class="ctrl-btn active" onclick="toggleEventMarkers()">Events</button>
+            <button id="t1-stats-btn" type="button" class="ctrl-btn" onclick="toggleStatsDrawer()">⊞ Show Statistics</button>
+          </div>
+        </div>
+
+        <!-- Clickable + Hoverable Series Legend -->
+        <div id="t1-legend" class="flex items-center gap-1.5 flex-wrap pt-1"></div>
+
+        <!-- Synchronized Top (KMSI + Pillars + KOSPI) & Bottom (Momentum) SVG Container -->
+        <div id="t1-main-chart" class="w-full overflow-hidden"></div>
+
+        <!-- Collapsible Window Statistics Drawer -->
+        <div id="t1-stats-drawer" class="hidden surface-subtle p-3 space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span id="t1-stats-title" class="text-xs font-bold uppercase tracking-wider text-muted">Window Summary Statistics</span>
+            <span class="text-xs font-mono-num text-muted">Dynamically recomputed over active date slice</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="quant-table font-mono-num">
+              <thead>
+                <tr>
+                  <th class="sticky-col">Series</th>
+                  <th>Low</th>
+                  <th>High</th>
+                  <th>First</th>
+                  <th>Last</th>
+                  <th>Median</th>
+                  <th>Avg</th>
+                  <th>StdDev</th>
+                  <th>Zscore</th>
+                  <th>Percentile</th>
+                </tr>
+              </thead>
+              <tbody id="t1-stats-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-Pillar Telemetry Breakdown Row -->
+      <div id="t1-pillar-cards" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+
+      <!-- Contrarian Desk Assessment Banner -->
+      <div class="surface-card p-4 sm:p-5" style="border-left: 4px solid var(--primary);">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">Contrarian Desk Assessment</span>
+          <span id="t1-desk-regime" class="badge-tone tone-neutral">—</span>
+        </div>
+        <p id="t1-desk-summary" class="text-sm font-medium text-fg mt-2 leading-relaxed">—</p>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 2: PILLAR 1 — MARKET INTERNALS & 10-STOCK BREADTH
+         ================================================================== -->
+    <section id="tab-internals" class="tab-panel space-y-5">
+      <!-- 6-Card Korea Cross-Asset Snapshot -->
+      <div id="t2-snapshot-strip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+      <!-- Timeframe Bar for Tab 2 Charts -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-fg">Korea Equity Leadership &amp; Macro Stress Regimes</h2>
+          <p class="text-xs text-muted mt-0.5">Indexed cross-index leadership vs. USD/KRW FX and 20D KOSPI realized volatility</p>
+        </div>
+        <div id="t2-range-bar" class="pill-track" role="group" aria-label="Market Internals timeframe"></div>
+      </div>
+
+      <!-- 2-Column Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card p-4 sm:p-5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-bold text-fg">Relative Performance (Indexed = 100 at Window Start)</h3>
+            <span class="text-xs font-mono-num text-muted">KOSPI · KOSDAQ · Semis · EWY</span>
+          </div>
+          <div id="t2-rel-legend" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div id="t2-rel-chart" class="w-full overflow-hidden"></div>
+        </div>
+
+        <div class="surface-card p-4 sm:p-5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-bold text-fg">FX &amp; Volatility Stress (USD/KRW vs. 20D KOSPI Vol)</h3>
+            <span class="text-xs font-mono-num text-muted">Dual Axis</span>
+          </div>
+          <div id="t2-stress-legend" class="flex items-center gap-2 flex-wrap text-xs"></div>
+          <div id="t2-stress-chart" class="w-full overflow-hidden"></div>
+        </div>
+      </div>
+
+      <!-- 10-Stock KRX Blue-Chip Breadth Scorecard -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">10-Stock KRX Blue-Chip Breadth Scorecard</h2>
+            <p class="text-xs text-muted mt-0.5">Click any column header to sort · Distance vs. 50-day SMA &amp; 63-day closing trend</p>
+          </div>
+          <div id="t2-breadth-meter" class="flex items-center gap-3 flex-wrap"></div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="quant-table">
+            <thead>
+              <tr>
+                <th class="sticky-col sort-th" onclick="sortBreadth('name')">Stock / Ticker <span id="bsort-name"></span></th>
+                <th class="sort-th" onclick="sortBreadth('sector')" style="text-align:left;">Sector <span id="bsort-sector"></span></th>
+                <th class="sort-th" onclick="sortBreadth('close')">Close (KRW) <span id="bsort-close"></span></th>
+                <th class="sort-th" onclick="sortBreadth('ret_1d_pct')">1D % <span id="bsort-ret_1d_pct"></span></th>
+                <th class="sort-th" onclick="sortBreadth('ret_21d_pct')">21D % <span id="bsort-ret_21d_pct"></span></th>
+                <th class="sort-th" onclick="sortBreadth('ret_63d_pct')">63D % <span id="bsort-ret_63d_pct"></span></th>
+                <th class="sort-th" onclick="sortBreadth('dist_50dma_pct')">Dist vs 50DMA <span id="bsort-dist_50dma_pct"></span></th>
+                <th class="sort-th" onclick="sortBreadth('above_50dma')">Status <span id="bsort-above_50dma"></span></th>
+                <th>63D Trend</th>
+              </tr>
+            </thead>
+            <tbody id="t2-breadth-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pillar 1 Component Breakdown Table -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-sm font-bold text-fg">Pillar 1 Component Telemetry (Market Internals &amp; Cross-Asset · 45% Weight)</h3>
+          <span class="text-xs font-mono-num text-muted">7 Causal Z-Score Factors</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="quant-table">
+            <thead>
+              <tr>
+                <th class="sticky-col">Component</th>
+                <th>Sign</th>
+                <th style="text-align:left;">Source</th>
+                <th>Lag (d)</th>
+                <th>Latest Z</th>
+                <th>WoW Δ</th>
+                <th>5Y Pct</th>
+                <th>63D Sparkline</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="t2-p1-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 3: PILLAR 2 — DONGHAK ANTS (RETAIL FLOWS) & MACRO SURVEYS
+         ================================================================== -->
+    <section id="tab-flows" class="tab-panel space-y-5">
+      <!-- Live KRX Investor Flow Panel -->
+      <div class="surface-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">Live KRX Investor Net Buying — Retail ("Donghak Ants") vs. Foreign &amp; Institutional</h2>
+            <p class="text-xs text-muted mt-0.5">International institutional convention: Green (+) = Net Buying Inflow · Red (−) = Net Selling Outflow (KRW Billion / 십억원)</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="t3-flow-date" class="badge-tone tone-neutral font-mono-num">Session: —</span>
+            <span id="t3-flow-div" class="badge-tone tone-caution font-mono-num">—</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="surface-subtle p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-fg">KOSPI Market Investor Flows (KRW Bn)</h3>
+              <span class="text-xs font-mono-num text-muted">Main Board</span>
+            </div>
+            <div id="t3-kospi-flow-svg" class="w-full overflow-hidden"></div>
+            <div id="t3-kospi-flow-cards" class="grid grid-cols-3 gap-2"></div>
+          </div>
+
+          <div class="surface-subtle p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-fg">KOSDAQ Market Investor Flows (KRW Bn)</h3>
+              <span class="text-xs font-mono-num text-muted">Growth / Tech Board</span>
+            </div>
+            <div id="t3-kosdaq-flow-svg" class="w-full overflow-hidden"></div>
+            <div id="t3-kosdaq-flow-cards" class="grid grid-cols-3 gap-2"></div>
+          </div>
+        </div>
+
+        <div id="t3-flow-history-wrap"></div>
+      </div>
+
+      <!-- Retail Leverage vs Inverse ("곱버스") Speculation Chart -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">Retail Leverage vs. Inverse ("곱버스") Speculation &amp; Offshore EWY Flow</h2>
+            <p class="text-xs text-muted mt-0.5">252D causal z-scores of KODEX 2X Lev/Inv-2X turnover ratio, KOSDAQ150 Lev/Inv ratio, and EWY offshore dollar-volume impulse</p>
+          </div>
+          <div id="t3-range-bar" class="pill-track" role="group" aria-label="Retail & Macro timeframe"></div>
+        </div>
+        <div id="t3-lev-legend" class="flex items-center gap-1.5 flex-wrap"></div>
+        <div id="t3-lev-chart" class="w-full overflow-hidden"></div>
+      </div>
+
+      <!-- Korea Macro Surveys & Export Cycle (2-Column) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card p-4 sm:p-5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-sm font-bold text-fg">BOK Consumer (CCSI) &amp; Business (BSI) Surveys</h3>
+              <p class="text-xs text-muted">Anchored at 100.0 neutral expansion/contraction threshold</p>
+            </div>
+            <span class="badge-tone tone-neutral font-mono-num">+30d Causal Lag</span>
+          </div>
+          <div id="t3-bok-legend" class="flex items-center gap-3 flex-wrap text-xs"></div>
+          <div id="t3-bok-chart" class="w-full overflow-hidden"></div>
+        </div>
+
+        <div class="surface-card p-4 sm:p-5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-sm font-bold text-fg">Korea Exports Value Growth (YoY %)</h3>
+              <p class="text-xs text-muted">Semiconductor &amp; global trade cycle bellwether (FRED/OECD)</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="t3-exp-latest" class="badge-tone tone-neutral font-mono-num">—</span>
+              <span class="badge-tone tone-neutral font-mono-num">+35d Causal Lag</span>
+            </div>
+          </div>
+          <div id="t3-exp-chart" class="w-full overflow-hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 4: PILLAR 3 — SEARCH ATTENTION & BILINGUAL NEWS PULSE
+         ================================================================== -->
+    <section id="tab-news" class="tab-panel space-y-5">
+      <!-- Hero Split: News Sentiment Mix (5 cols) + Wikipedia Attention Chart (7 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left 5 Cols: News Sentiment Pulse -->
+        <div class="lg:col-span-5 surface-card p-4 sm:p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold uppercase tracking-wider text-muted">Bilingual News Sentiment Pulse</span>
+              <span id="t4-news-asof" class="text-xs font-mono-num text-muted">—</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <div class="flex items-baseline gap-2">
+                  <span id="t4-news-idx" class="font-mono-num text-3xl font-bold text-fg">—</span>
+                  <span class="text-xs font-mono-num text-muted">/ 100</span>
+                </div>
+                <div id="t4-news-counts" class="text-xs font-mono-num text-muted mt-1">—</div>
+              </div>
+              <span id="t4-news-badge" class="badge-tone tone-neutral">—</span>
+            </div>
+
+            <!-- 3-Segment Bullish / Neutral / Bearish Distribution Bar -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs font-mono-num">
+                <span id="t4-pct-bull" style="color: var(--success); font-weight: 700;">Bullish —</span>
+                <span id="t4-pct-neut" class="text-muted font-semibold">Neutral —</span>
+                <span id="t4-pct-bear" style="color: var(--error); font-weight: 700;">Bearish —</span>
+              </div>
+              <div id="t4-dist-bar" class="w-full h-3 rounded-full overflow-hidden flex" style="background-color: var(--sidebar);"></div>
+            </div>
+          </div>
+
+          <!-- Top Financial Keywords Interactive Pill Strip -->
+          <div class="space-y-2 pt-3 border-t border-hairline">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-muted">Top Mentioned Themes (Click to Filter)</span>
+              <span id="t4-kw-clear" class="text-xs font-semibold cursor-pointer hidden" style="color: var(--link);" onclick="clearNewsKeyword()">Clear</span>
+            </div>
+            <div id="t4-keywords" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Right 7 Cols: Search Attention SVG Chart -->
+        <div class="lg:col-span-7 surface-card p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-fg">Korean &amp; Global Search Attention (Wikimedia Pageviews Z)</h2>
+              <p class="text-xs text-muted mt-0.5">Korean FOMO vs. Fear cluster polarity, domestic retail heat &amp; English global Korea attention</p>
+            </div>
+            <div id="t4-range-bar" class="pill-track" role="group" aria-label="Search attention timeframe"></div>
+          </div>
+          <div id="t4-wiki-legend" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div id="t4-wiki-chart" class="w-full overflow-hidden"></div>
+        </div>
+      </div>
+
+      <!-- Live Bilingual Financial News Feed -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">Live Bilingual Financial Headline Feed (KR 한국어 / EN English)</h2>
+            <p id="t4-feed-count" class="text-xs text-muted mt-0.5">Showing — headlines</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div id="t4-lang-filter" class="pill-track" role="group" aria-label="Language filter"></div>
+            <div id="t4-tone-filter" class="pill-track" role="group" aria-label="Tone filter"></div>
+            <input id="t4-search-box" type="search" class="search-input" placeholder="Search headlines or terms..." oninput="onNewsSearchInput(this.value)" />
+          </div>
+        </div>
+
+        <div id="t4-headlines-list" class="divide-y divide-[var(--card-border)] max-h-[600px] overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 5: CONTRARIAN REGIMES, BACKTEST & DATA AUDIT
+         ================================================================== -->
+    <section id="tab-audit" class="tab-panel space-y-5">
+      <!-- Section 5A: Conditional Forward-Return Matrix -->
+      <div class="surface-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">Conditional Forward-Return Regime Study (Strictly Causal)</h2>
+            <p class="text-xs text-muted mt-0.5">Historical forward returns across all 5 KMSI sentiment regimes · Current active regime row highlighted</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div id="t5-asset-pills" class="pill-track" role="group" aria-label="Asset selector"></div>
+            <div id="t5-horizon-pills" class="pill-track" role="group" aria-label="Chart horizon selector"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div class="lg:col-span-5 surface-subtle p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span id="t5-reg-chart-title" class="text-xs font-bold uppercase tracking-wider text-muted">Mean Forward Return by Regime</span>
+              <span class="text-xs font-mono-num text-muted">Highlighted = Current</span>
+            </div>
+            <div id="t5-regime-bar-chart" class="w-full overflow-hidden"></div>
+          </div>
+
+          <div class="lg:col-span-7 overflow-x-auto">
+            <table class="quant-table font-mono-num">
+              <thead>
+                <tr>
+                  <th class="sticky-col" rowspan="2">KMSI Regime Bucket</th>
+                  <th colspan="4" style="text-align:center; border-left: 1px solid var(--card-border);">1M (21D)</th>
+                  <th colspan="4" style="text-align:center; border-left: 1px solid var(--card-border);">3M (63D)</th>
+                  <th colspan="4" style="text-align:center; border-left: 1px solid var(--card-border);">6M (126D)</th>
+                </tr>
+                <tr>
+                  <th style="border-left: 1px solid var(--card-border);">Mean</th>
+                  <th>Med</th>
+                  <th>Hit%</th>
+                  <th>DD</th>
+                  <th style="border-left: 1px solid var(--card-border);">Mean</th>
+                  <th>Med</th>
+                  <th>Hit%</th>
+                  <th>DD</th>
+                  <th style="border-left: 1px solid var(--card-border);">Mean</th>
+                  <th>Med</th>
+                  <th>Hit%</th>
+                  <th>DD</th>
+                </tr>
+              </thead>
+              <tbody id="t5-regime-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 5B: Strictly Causal 5 bps Tactical KOSPI Overlay Backtest -->
+      <div class="surface-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">Strictly Causal Tactical KOSPI Overlay Backtest (5 bps TC · T+1 Lag)</h2>
+            <p class="text-xs text-muted mt-0.5">Dynamic exposure (0.40x–1.25x) driven strictly by lagged KMSI score &amp; momentum with 70% In-Sample / 30% Out-of-Sample split</p>
+          </div>
+          <div id="t5-bt-legend" class="flex items-center gap-3 flex-wrap text-xs"></div>
+        </div>
+
+        <!-- Synchronized 3-Tier SVG Backtest Stack (Equity + Drawdown + Weight) -->
+        <div id="t5-backtest-chart" class="w-full overflow-hidden"></div>
+
+        <!-- Full / IS / OOS Performance Scorecard -->
+        <div class="overflow-x-auto">
+          <table class="quant-table font-mono-num">
+            <thead>
+              <tr>
+                <th class="sticky-col">Sample Window</th>
+                <th style="text-align:left;">Series</th>
+                <th>CAGR %</th>
+                <th>Ann Vol %</th>
+                <th>Sharpe</th>
+                <th>Max DD %</th>
+                <th>Calmar</th>
+                <th>Turnover</th>
+                <th>Avg Weight</th>
+                <th>Total Ret %</th>
+              </tr>
+            </thead>
+            <tbody id="t5-bt-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 5C: Causality Verification & 4-Stage Pipeline Diagram -->
+      <div class="surface-card p-4 sm:p-5 space-y-4">
+        <div id="t5-causality-banner" class="surface-subtle p-4 flex flex-wrap items-center justify-between gap-3"></div>
+        <div class="space-y-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">4-Stage Zero-Look-Ahead Quantitative Pipeline</span>
+          <div id="t5-pipeline-svg" class="w-full overflow-hidden"></div>
+        </div>
+      </div>
+
+      <!-- Section 5D: 16-Component Factor Matrix -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">16-Component Factor Matrix &amp; Provenance</h2>
+            <p class="text-xs text-muted mt-0.5">Filter by pillar or click headers to sort · Every series standardized causally over 252D &amp; clipped to ±3.0σ</p>
+          </div>
+          <div id="t5-comp-filter" class="pill-track" role="group" aria-label="Pillar filter"></div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="quant-table">
+            <thead>
+              <tr>
+                <th class="sticky-col sort-th" onclick="sortComponents('name')">Component <span id="csort-name"></span></th>
+                <th class="sort-th" onclick="sortComponents('pillar_label')" style="text-align:left;">Pillar <span id="csort-pillar_label"></span></th>
+                <th class="sort-th" onclick="sortComponents('sign')">Sign <span id="csort-sign"></span></th>
+                <th style="text-align:left;">Source</th>
+                <th class="sort-th" onclick="sortComponents('lag_days')">Lag (d) <span id="csort-lag_days"></span></th>
+                <th class="sort-th" onclick="sortComponents('latest_z')">Latest Z <span id="csort-latest_z"></span></th>
+                <th class="sort-th" onclick="sortComponents('wow_delta')">WoW Δ <span id="csort-wow_delta"></span></th>
+                <th class="sort-th" onclick="sortComponents('percentile_5y')">5Y Pct <span id="csort-percentile_5y"></span></th>
+                <th>63D Trend</th>
+                <th class="sort-th" onclick="sortComponents('status')">Status <span id="csort-status"></span></th>
+                <th class="sort-th" onclick="sortComponents('last_date')">Last Date <span id="csort-last_date"></span></th>
+              </tr>
+            </thead>
+            <tbody id="t5-comp-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 5E: Source Health & Alert History -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm font-bold text-fg">Public Data Feed Health Audit</h3>
+          <div class="overflow-x-auto">
+            <table class="quant-table">
+              <thead>
+                <tr>
+                  <th class="sticky-col">Data Source</th>
+                  <th>Series</th>
+                  <th>Causal Lag (d)</th>
+                  <th>Last Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="t5-sources-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="surface-card p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-fg">Event-Driven Alert History (SHA-256 Deduplicated)</h3>
+            <span id="t5-alert-count" class="text-xs font-mono-num text-muted">0 alerts</span>
+          </div>
+          <div id="t5-alerts-wrap" class="overflow-x-auto"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ====================================================================
+       INSTITUTIONAL FOOTER
+       ==================================================================== -->
+  <footer class="border-t border-hairline mt-8" style="background-color: var(--card);">
+    <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+      <div>
+        <div class="font-bold text-fg">Korean Market Sentiment Monitor (KMSI) — Built by RX · Kuuga · Kiva · Agito · Ex-Aid</div>
+        <div class="mt-1">For quantitative research &amp; institutional macro monitoring only. Not investment advice. 100% free public feeds with strict causal lag enforcement.</div>
+      </div>
+      <div id="footer-meta" class="font-mono-num text-right">—</div>
+    </div>
+  </footer>
+
+  <!-- ====================================================================
+       APPLICATION SCRIPT (THEME BOOTSTRAP + BESPOKE INLINE SVG ENGINE)
+       ==================================================================== -->
+  <script>
+    /* ==================================================================
+       1. SEOUL INSTITUTIONAL THEME BOOTSTRAP (design_spec.md Section 3)
+       ================================================================== */
+    const SEOUL_THEMES = {
+      light: {
+        "--background": "#F5F7FA",
+        "--content": "#F5F7FA",
+        "--card": "#FFFFFF",
+        "--sidebar": "#EEF2F6",
+        "--card-border": "#DCE3EC",
+        "--border": "#C4CFDD",
+        "--foreground": "#0B1E36",
+        "--muted-foreground": "#4E5E73",
+        "--primary": "#0F3557",
+        "--primary-foreground": "#FFFFFF",
+        "--secondary": "#EEF2F6",
+        "--accent": "#E2EAF3",
+        "--link": "#0F3557",
+        "--success": "#15803D",
+        "--warning": "#B45309",
+        "--error": "#B91C1C",
+        "--chart-1": "#0F3557",
+        "--chart-2": "#1D4ED8",
+        "--chart-3": "#D97706",
+        "--chart-4": "#0D9488",
+        "--chart-5": "#7C3AED",
+        "--chart-6": "#BE123C"
+      },
+      dark: {
+        "--background": "#0A101B",
+        "--content": "#0D1422",
+        "--card": "#111A2B",
+        "--sidebar": "#172236",
+        "--card-border": "#22304A",
+        "--border": "#324566",
+        "--foreground": "#F1F5F9",
+        "--muted-foreground": "#94A3B8",
+        "--primary": "#4A90E2",
+        "--primary-foreground": "#0A101B",
+        "--secondary": "#172236",
+        "--accent": "#1E2C45",
+        "--link": "#60A5FA",
+        "--success": "#22C55E",
+        "--warning": "#F59E0B",
+        "--error": "#EF4444",
+        "--chart-1": "#4A90E2",
+        "--chart-2": "#60A5FA",
+        "--chart-3": "#F59E0B",
+        "--chart-4": "#2DD4BF",
+        "--chart-5": "#A78BFA",
+        "--chart-6": "#FB7185"
+      }
+    };
+
+    const KMSI_BRAND_TOKENS = {
+      light: {
+        "--kmsi-main": "#0F3557",
+        "--pillar-1": "#1D4ED8",
+        "--pillar-2": "#D97706",
+        "--pillar-3": "#0D9488",
+        "--series-kospi": "#475569",
+        "--series-semi": "#7C3AED",
+        "--series-fx": "#BE123C",
+        "--flow-retail": "#D97706",
+        "--flow-foreign": "#1D4ED8",
+        "--flow-inst": "#0D9488",
+        "--zero-line": "#94A3B8",
+        "--band-greed": "rgba(217, 119, 6, 0.08)",
+        "--band-fear": "rgba(185, 28, 28, 0.08)"
+      },
+      dark: {
+        "--kmsi-main": "#4A90E2",
+        "--pillar-1": "#60A5FA",
+        "--pillar-2": "#F59E0B",
+        "--pillar-3": "#2DD4BF",
+        "--series-kospi": "#94A3B8",
+        "--series-semi": "#A78BFA",
+        "--series-fx": "#FB7185",
+        "--flow-retail": "#F59E0B",
+        "--flow-foreign": "#60A5FA",
+        "--flow-inst": "#2DD4BF",
+        "--zero-line": "#475569",
+        "--band-greed": "rgba(245, 158, 11, 0.11)",
+        "--band-fear": "rgba(239, 68, 68, 0.11)"
+      }
+    };
+
+    function applyKmsiBrandTokens(mode) {
+      const tokens = KMSI_BRAND_TOKENS[mode] || KMSI_BRAND_TOKENS.light;
+      const root = document.documentElement;
+      for (const [k, v] of Object.entries(tokens)) {
+        root.style.setProperty(k, v);
+      }
+    }
+
+    function syncThemeButton(mode) {
+      const icon = document.getElementById("theme-toggle-icon");
+      const label = document.getElementById("theme-toggle-label");
+      if (!icon || !label) return;
+      if (mode === "dark") {
+        icon.textContent = "☀";
+        label.textContent = "Seoul Paper";
+      } else {
+        icon.textContent = "☾";
+        label.textContent = "Namsan Obsidian";
+      }
+    }
+
+    function applySeoulTheme(mode) {
+      const resolved = mode === "dark" ? "dark" : "light";
+      const palette = SEOUL_THEMES[resolved];
+      const root = document.documentElement;
+      for (const [k, v] of Object.entries(palette)) {
+        root.style.setProperty(k, v);
+      }
+      applyKmsiBrandTokens(resolved);
+      root.dataset.theme = resolved;
+      root.classList.toggle("dark", resolved === "dark");
+      root.classList.toggle("light", resolved === "light");
+      syncThemeButton(resolved);
+      try { localStorage.setItem("kmsi_theme", resolved); } catch (_) {}
+      window.dispatchEvent(new CustomEvent("seoul-theme-change", { detail: { mode: resolved } }));
+    }
+
+    function detectLuminanceMode(bgValue) {
+      if (!bgValue) return "light";
+      const v = bgValue.trim().toLowerCase();
+      if (document.documentElement.classList.contains("light")) return "light";
+      if (document.documentElement.classList.contains("dark")) return "dark";
+      const hex = v.match(/^#([0-9a-f]{6})$/);
+      if (hex) {
+        const r = parseInt(hex[1].slice(0, 2), 16);
+        const g = parseInt(hex[1].slice(2, 4), 16);
+        const b = parseInt(hex[1].slice(4, 6), 16);
+        return (0.299 * r + 0.587 * g + 0.114 * b) >= 140 ? "light" : "dark";
+      }
+      const rgb = v.match(/rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/);
+      if (rgb) {
+        return (0.299 * +rgb[1] + 0.587 * +rgb[2] + 0.114 * +rgb[3]) >= 140 ? "light" : "dark";
+      }
+      return "light";
+    }
+
+    function initSeoulTheme() {
+      const root = document.documentElement;
+      const hostBg = getComputedStyle(root).getPropertyValue("--background").trim();
+      if (hostBg) {
+        root.dataset.hostInjected = "true";
+        const mode = detectLuminanceMode(hostBg);
+        root.dataset.theme = mode;
+        applyKmsiBrandTokens(mode);
+        syncThemeButton(mode);
+        window.addEventListener("themechange", () => {
+          const updatedBg = getComputedStyle(root).getPropertyValue("--background").trim();
+          const nextMode = detectLuminanceMode(updatedBg);
+          root.dataset.theme = nextMode;
+          applyKmsiBrandTokens(nextMode);
+          syncThemeButton(nextMode);
+          window.dispatchEvent(new CustomEvent("seoul-theme-change", { detail: { mode: nextMode } }));
+        });
+        return;
+      }
+      let saved = null;
+      try { saved = localStorage.getItem("kmsi_theme"); } catch (_) {}
+      applySeoulTheme(saved === "dark" ? "dark" : "light");
+    }
+
+    function toggleSeoulTheme() {
+      const current = document.documentElement.dataset.theme || "light";
+      applySeoulTheme(current === "dark" ? "light" : "dark");
+    }
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    /* ==================================================================
+       2. EMBEDDED PAYLOAD & INTERACTIVE APPLICATION STATE
+       ================================================================== */
+    const PAYLOAD = __KMSI_PAYLOAD__;
+
+    const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y", "ALL"];
+
+    const T1_SERIES = [
+      { id: "kmsi_score", label: "Headline KMSI", css: "--kmsi-main", width: 2.5, fill: true },
+      { id: "pillar_market_internals", label: "P1 Market Internals (45%)", css: "--pillar-1", width: 1.9 },
+      { id: "pillar_retail_macro", label: "P2 Retail & Macro (35%)", css: "--pillar-2", width: 1.9 },
+      { id: "pillar_search_news", label: "P3 Search & News (20%)", css: "--pillar-3", width: 1.9 }
+    ];
+
+    const T2_REL_SERIES = [
+      { id: "kospi", label: "KOSPI", css: "--kmsi-main", width: 2.3 },
+      { id: "kosdaq", label: "KOSDAQ", css: "--pillar-2", width: 2.0 },
+      { id: "semi_basket", label: "Korea Semis (Samsung/Hynix)", css: "--series-semi", width: 2.0 },
+      { id: "ewy", label: "EWY (US ETF)", css: "--pillar-3", width: 1.9 }
+    ];
+
+    const T3_LEV_SERIES = [
+      { id: "kodex_lev_inv_z", label: "KODEX Lev / Inv-2X (곱버스)", css: "--pillar-2", width: 2.2 },
+      { id: "kosdaq_lev_inv_z", label: "KOSDAQ150 Lev / Inv", css: "--series-semi", width: 2.0 },
+      { id: "ewy_flow_z", label: "EWY Offshore Flow Proxy", css: "--pillar-1", width: 2.0 }
+    ];
+
+    const T4_WIKI_SERIES = [
+      { id: "wiki_fomo_fear_z", label: "KO FOMO vs. Fear Polarity", css: "--pillar-3", width: 2.2 },
+      { id: "wiki_attention_heat_z", label: "KO Retail Attention Heat", css: "--pillar-2", width: 2.0 },
+      { id: "global_attention_z", label: "EN Global Korea Attention", css: "--pillar-1", width: 2.0 }
+    ];
+
+    const STATE = {
+      activeTab: "tab-overview",
+      t1Range: "5Y",
+      t1OverlayKospi: false,
+      t1ShowEvents: true,
+      t1ShowStats: false,
+      t1Hidden: new Set(),
+      t1HoverSeries: null,
+
+      t2Range: "1Y",
+      t2Hidden: new Set(),
+      breadthSort: { col: "dist_50dma_pct", dir: "desc" },
+
+      t3Range: "5Y",
+      t3Hidden: new Set(),
+
+      t4Range: "3Y",
+      t4Hidden: new Set(),
+      newsLang: "all",
+      newsTone: "all",
+      newsQuery: "",
+      newsKeyword: "",
+
+      t5Asset: "KOSPI",
+      t5Horizon: "1M",
+      compFilter: "all",
+      compSort: { col: "latest_z", dir: "asc" }
+    };
+
+    /* ==================================================================
+       3. FORMATTERS, STATISTICAL & SVG UTILITIES
+       ================================================================== */
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function isNum(v) {
+      return v !== null && v !== undefined && typeof v === "number" && Number.isFinite(v);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function fmtNum(v, dec = 2, signed = false) {
+      if (!isNum(v)) return "—";
+      const body = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      if (signed) return (v >= 0 ? "+" : "-") + body;
+      return (v < 0 ? "-" : "") + body;
+    }
+
+    function fmtSigma(v, dec = 2) {
+      if (!isNum(v)) return "—";
+      return fmtNum(v, dec, true) + "σ";
+    }
+
+    function fmtPct(v, dec = 1, signed = false) {
+      if (!isNum(v)) return "—";
+      return fmtNum(v, dec, signed) + "%";
+    }
+
+    function fmtOrdinal(v) {
+      if (!isNum(v)) return "—";
+      const n = Math.round(v);
+      const s = ["th", "st", "nd", "rd"];
+      const m = n % 100;
+      return n + (s[(m - 20) % 10] || s[m] || s[0]);
+    }
+
+    function fmtDateShort(iso) {
+      if (!iso || typeof iso !== "string") return "—";
+      const parts = iso.split("-");
+      if (parts.length < 3) return iso;
+      return `${parseInt(parts[2], 10)} ${MONTHS[parseInt(parts[1], 10) - 1] || ""} ${parts[0].slice(2)}`;
+    }
+
+    function toneGlyph(tone) {
+      if (tone === "bullish") return "▲";
+      if (tone === "bearish") return "▼";
+      if (tone === "caution") return "◆";
+      return "●";
+    }
+
+    function toneClass(tone) {
+      if (tone === "bullish" || tone === "bearish" || tone === "caution" || tone === "neutral") {
+        return "tone-" + tone;
+      }
+      return "tone-neutral";
+    }
+
+    function deltaColor(v) {
+      if (!isNum(v)) return "var(--muted-foreground)";
+      if (v > 0.0005) return "var(--success)";
+      if (v < -0.0005) return "var(--error)";
+      return "var(--muted-foreground)";
+    }
+
+    function statusBadgeHtml(status) {
+      const st = String(status || "unknown").toLowerCase();
+      if (st === "live") return `<span class="badge-tone tone-bullish">● LIVE</span>`;
+      if (st === "live-pulse") return `<span class="badge-tone tone-bullish">● LIVE PULSE</span>`;
+      if (st === "lagged") return `<span class="badge-tone tone-caution">◆ LAGGED</span>`;
+      if (st === "stale") return `<span class="badge-tone tone-caution">◆ STALE</span>`;
+      return `<span class="badge-tone tone-bearish">▼ ${escapeHtml(st.toUpperCase())}</span>`;
+    }
+
+    function getSliceIndices(dates, rangeKey) {
+      const n = (dates || []).length;
+      if (!n) return { start: 0, end: 0 };
+      if (rangeKey === "ALL") return { start: 0, end: n - 1 };
+      const lastIso = dates[n - 1];
+      const [ly, lm, ld] = lastIso.split("-").map(Number);
+      const lastDate = new Date(Date.UTC(ly, lm - 1, ld));
+      let cutoff = new Date(lastDate);
+      if (rangeKey === "1M") cutoff.setUTCMonth(cutoff.getUTCMonth() - 1);
+      else if (rangeKey === "3M") cutoff.setUTCMonth(cutoff.getUTCMonth() - 3);
+      else if (rangeKey === "6M") cutoff.setUTCMonth(cutoff.getUTCMonth() - 6);
+      else if (rangeKey === "YTD") cutoff = new Date(Date.UTC(ly, 0, 1));
+      else if (rangeKey === "1Y") cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
+      else if (rangeKey === "2Y") cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 2);
+      else if (rangeKey === "3Y") cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 3);
+      else if (rangeKey === "5Y") cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 5);
+      const cutIso = cutoff.toISOString().slice(0, 10);
+      let start = 0;
+      for (let i = 0; i < n; i++) {
+        if (dates[i] >= cutIso) { start = i; break; }
+      }
+      return { start, end: n - 1 };
+    }
+
+    function computeWindowStats(arr) {
+      const vals = (arr || []).filter(isNum);
+      const n = vals.length;
+      if (!n) return null;
+      const sorted = [...vals].sort((a, b) => a - b);
+      const low = sorted[0];
+      const high = sorted[n - 1];
+      const first = vals[0];
+      const last = vals[n - 1];
+      const median = n % 2 === 1 ? sorted[(n - 1) >> 1] : 0.5 * (sorted[n / 2 - 1] + sorted[n / 2]);
+      const avg = vals.reduce((a, b) => a + b, 0) / n;
+      const variance = n > 1 ? vals.reduce((acc, v) => acc + (v - avg) * (v - avg), 0) / (n - 1) : 0;
+      const stddev = Math.sqrt(variance);
+      const zscore = stddev > 1e-9 ? (last - avg) / stddev : 0;
+      const leq = vals.filter(v => v <= last).length;
+      const percentile = (leq / n) * 100;
+      return { low, high, first, last, median, avg, stddev, zscore, percentile, n };
+    }
+
+    function buildPath(pts) {
+      let d = "";
+      let up = true;
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
+        if (!pt) { up = true; continue; }
+        d += (up ? "M" : "L") + pt[0].toFixed(1) + "," + pt[1].toFixed(1);
+        up = false;
+      }
+      return d;
+    }
+
+    function niceTicks(minVal, maxVal, targetCount = 5) {
+      const span = Math.max(maxVal - minVal, 1e-6);
+      const rawStep = span / targetCount;
+      const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      const norm = rawStep / mag;
+      const step = (norm <= 1.2 ? 1 : norm <= 2.5 ? 2 : norm <= 5.5 ? 5 : 10) * mag;
+      const lo = Math.floor(minVal / step) * step;
+      const hi = Math.ceil(maxVal / step) * step;
+      const ticks = [];
+      for (let v = lo; v <= hi + step * 0.25; v += step) {
+        ticks.push(Math.abs(v) < 1e-9 ? 0 : +v.toFixed(6));
+      }
+      return { lo, hi, ticks, step };
+    }
+
+    function buildDateTicks(dates, maxTicks = 7) {
+      const n = (dates || []).length;
+      if (n <= 1) return [];
+      const ticks = [];
+      const spanDays = (new Date(dates[n - 1]) - new Date(dates[0])) / 86400000;
+      if (spanDays > 480) {
+        let lastYr = "";
+        const cands = [];
+        for (let i = 0; i < n; i++) {
+          const yr = dates[i].slice(0, 4);
+          if (yr !== lastYr) { cands.push({ idx: i, label: yr }); lastYr = yr; }
+        }
+        if (cands.length >= 2 && (cands[1].idx - cands[0].idx) / n < 0.07) cands.shift();
+        const stride = Math.max(1, Math.ceil(cands.length / maxTicks));
+        for (let i = 0; i < cands.length; i += stride) ticks.push(cands[i]);
+      } else {
+        const count = Math.min(maxTicks, n);
+        for (let k = 0; k < count; k++) {
+          const idx = Math.round((k * (n - 1)) / Math.max(1, count - 1));
+          ticks.push({ idx, label: fmtDateShort(dates[idx]) });
+        }
+      }
+      return ticks;
+    }
+
+    function getContainerWidth(el, fallback = 860, minW = 340) {
+      if (!el) return fallback;
+      const w = Math.round(el.getBoundingClientRect().width || el.clientWidth || fallback);
+      return Math.max(minW, w);
+    }
+
+    function showTooltip(ev, html) {
+      const tip = document.getElementById("chart-tooltip");
+      tip.innerHTML = html;
+      tip.style.display = "block";
+      tip.setAttribute("aria-hidden", "false");
+      const pad = 16;
+      const rect = tip.getBoundingClientRect();
+      let left = ev.clientX + pad;
+      let top = ev.clientY - rect.height / 2;
+      if (ev.clientX > window.innerWidth * 0.62 || left + rect.width > window.innerWidth - 10) {
+        left = ev.clientX - rect.width - pad;
+      }
+      if (left < 10) left = 10;
+      if (top < 10) top = 10;
+      if (top + rect.height > window.innerHeight - 10) top = window.innerHeight - rect.height - 10;
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    }
+
+    function hideTooltip() {
+      const tip = document.getElementById("chart-tooltip");
+      tip.style.display = "none";
+      tip.setAttribute("aria-hidden", "true");
+    }
+
+    function renderSparklineSvg(values, colorCss = "--kmsi-main", zeroRef = false) {
+      const vals = (values || []).filter(isNum);
+      if (vals.length < 2) return `<span class="text-muted">—</span>`;
+      const w = 96, h = 26, p = 2;
+      let minV = Math.min(...vals), maxV = Math.max(...vals);
+      if (zeroRef) { minV = Math.min(minV, 0); maxV = Math.max(maxV, 0); }
+      const span = Math.max(maxV - minV, 1e-6);
+      const pts = vals.map((v, i) => [
+        p + (i / (vals.length - 1)) * (w - 2 * p),
+        p + (1 - (v - minV) / span) * (h - 2 * p)
+      ]);
+      const d = buildPath(pts);
+      const lastPt = pts[pts.length - 1];
+      const stroke = cssVar(colorCss) || colorCss;
+      let zLine = "";
+      if (zeroRef) {
+        const zy = p + (1 - (0 - minV) / span) * (h - 2 * p);
+        zLine = `<line x1="${p}" y1="${zy.toFixed(1)}" x2="${w - p}" y2="${zy.toFixed(1)}" stroke="${cssVar("--zero-line")}" stroke-width="1" stroke-dasharray="2 2"/>`;
+      }
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="inline-block align-middle" aria-hidden="true">
+        ${zLine}
+        <path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${lastPt[0].toFixed(1)}" cy="${lastPt[1].toFixed(1)}" r="2.3" fill="${stroke}"/>
+      </svg>`;
+    }
+
+    function renderRangeBar(elId, activeKey, handlerName) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.innerHTML = RANGES.map(r =>
+        `<button type="button" class="pill-btn font-mono-num ${r === activeKey ? "active" : ""}" onclick="${handlerName}('${r}')">${r}</button>`
+      ).join("");
+    }
+
+    function exportPayloadSnapshot() {
+      try {
+        const blob = new Blob([JSON.stringify(PAYLOAD, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `kmsi_snapshot_${(PAYLOAD.meta && PAYLOAD.meta.as_of_date) || "latest"}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (_) {}
+    }
+
+    /* ==================================================================
+       4. MASTHEAD & NAVIGATION
+       ================================================================== */
+    function renderMasthead() {
+      const meta = PAYLOAD.meta || {};
+      const latest = PAYLOAD.latest || {};
+      const audit = PAYLOAD.audit || {};
+      const compCount = (PAYLOAD.components || []).length;
+
+      const causalBadge = audit.causality_passed
+        ? `<span class="badge-tone tone-bullish" style="padding:1px 7px;">✓ Zero-Look-Ahead Verified</span>`
+        : `<span class="badge-tone tone-caution" style="padding:1px 7px;">◆ Causality Check</span>`;
+
+      document.getElementById("hdr-meta-strip").innerHTML = `
+        <span>As-Of: <strong class="text-fg">${escapeHtml(meta.as_of_date || "—")}</strong></span>
+        <span>·</span>
+        <span>3 Pillars · ${compCount} Causal Components</span>
+        <span>·</span>
+        <span>KOSPI Calendar (${(meta.n_trading_days || 0).toLocaleString()}d)</span>
+        <span>·</span>
+        ${causalBadge}
+      `;
+
+      const badge = document.getElementById("hdr-regime-badge");
+      const tone = latest.regime_tone || "neutral";
+      badge.className = `badge-tone font-mono-num ${toneClass(tone)}`;
+      badge.textContent = `${toneGlyph(tone)} KMSI ${fmtSigma(latest.kmsi_score, 2)} · ${latest.regime_label || "—"}`;
+
+      document.getElementById("footer-meta").innerHTML =
+        `Updated ${escapeHtml(meta.generated_at_hkt || "—")} · History ${escapeHtml(meta.history_start || "—")} → ${escapeHtml(meta.as_of_date || "—")}`;
+    }
+
+    function switchTab(tabId) {
+      STATE.activeTab = tabId;
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabId);
+      });
+      document.querySelectorAll(".tab-panel").forEach(panel => {
+        panel.classList.toggle("active", panel.id === tabId);
+      });
+      hideTooltip();
+      renderActiveTab();
+    }
+
+    function renderActiveTab() {
+      if (STATE.activeTab === "tab-overview") renderTab1();
+      else if (STATE.activeTab === "tab-internals") renderTab2();
+      else if (STATE.activeTab === "tab-flows") renderTab3();
+      else if (STATE.activeTab === "tab-news") renderTab4();
+      else if (STATE.activeTab === "tab-audit") renderTab5();
+    }
+
+    /* ==================================================================
+       5. TAB 1 — HEADLINE KMSI, FEAR & GREED GAUGE & 3-PILLAR OVERVIEW
+       ================================================================== */
+    function renderFearGreedGauge(indexVal, regimeLabel) {
+      const val = isNum(indexVal) ? Math.max(0, Math.min(100, indexVal)) : 50;
+      const mode = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+      const segs = [
+        { from: 0, to: 12, color: mode === "dark" ? "#EF4444" : "#B91C1C" },
+        { from: 12, to: 27, color: mode === "dark" ? "#FB923C" : "#EA580C" },
+        { from: 27, to: 73, color: mode === "dark" ? "#94A3B8" : "#64748B" },
+        { from: 73, to: 88, color: mode === "dark" ? "#22C55E" : "#15803D" },
+        { from: 88, to: 100, color: mode === "dark" ? "#F59E0B" : "#D97706" }
+      ];
+      const cx = 120, cy = 104, r = 78;
+      const polar = (pct, rad) => {
+        const ang = Math.PI * (1 - pct / 100);
+        return [cx + rad * Math.cos(ang), cy - rad * Math.sin(ang)];
+      };
+      const arcs = segs.map(s => {
+        const p1 = polar(s.from + 0.5, r);
+        const p2 = polar(s.to - 0.5, r);
+        return `<path d="M ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} A ${r} ${r} 0 0 1 ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}" fill="none" stroke="${s.color}" stroke-width="14" stroke-linecap="butt"/>`;
+      }).join("");
+
+      const tip = polar(val, r - 8);
+      const baseAngle = Math.PI * (1 - val / 100);
+      const perp = baseAngle + Math.PI / 2;
+      const b1 = [cx + 4.5 * Math.cos(perp), cy - 4.5 * Math.sin(perp)];
+      const b2 = [cx - 4.5 * Math.cos(perp), cy + 4.5 * Math.sin(perp)];
+      const fg = cssVar("--foreground");
+      const muted = cssVar("--muted-foreground");
+      const card = cssVar("--card");
+
+      return `<svg width="240" height="132" viewBox="0 0 240 132" aria-label="Fear and Greed Gauge ${fmtNum(val, 1)}">
+        ${arcs}
+        <text x="26" y="122" fill="${muted}" text-anchor="middle" class="font-mono-num">0</text>
+        <text x="120" y="16" fill="${muted}" text-anchor="middle" class="font-mono-num">50</text>
+        <text x="214" y="122" fill="${muted}" text-anchor="middle" class="font-mono-num">100</text>
+        <polygon points="${tip[0].toFixed(1)},${tip[1].toFixed(1)} ${b1[0].toFixed(1)},${b1[1].toFixed(1)} ${b2[0].toFixed(1)},${b2[1].toFixed(1)}" fill="${fg}"/>
+        <circle cx="${cx}" cy="${cy}" r="6" fill="${fg}" stroke="${card}" stroke-width="2"/>
+        <text x="${cx}" y="${cy - 18}" fill="${fg}" text-anchor="middle" class="font-mono-num" style="font-size:24px; font-weight:700;">${fmtNum(val, 1)}</text>
+        <text x="${cx}" y="${cy + 22}" fill="${muted}" text-anchor="middle" style="font-size:12px; font-weight:600;">${escapeHtml(regimeLabel || "—")}</text>
+      </svg>`;
+    }
+
+    function renderTab1Hero() {
+      const latest = PAYLOAD.latest || {};
+      const snap = latest.market_snapshot || {};
+      const flows = latest.krx_live_flows || {};
+      const kospiF = flows.kospi || {};
+
+      // Card 1: Headline KMSI
+      const regBadge = document.getElementById("kpi-regime-badge");
+      regBadge.className = `badge-tone ${toneClass(latest.regime_tone)}`;
+      regBadge.textContent = `${toneGlyph(latest.regime_tone)} ${latest.regime_label || "—"}`;
+      document.getElementById("kpi-kmsi-score").textContent = fmtSigma(latest.kmsi_score, 2);
+      document.getElementById("kpi-kmsi-deltas").innerHTML = `
+        <span>1W Δ: <strong style="color:${deltaColor(latest.kmsi_wow_delta)}">${fmtNum(latest.kmsi_wow_delta, 2, true)}</strong></span>
+        <span>1M Δ: <strong style="color:${deltaColor(latest.kmsi_mom_delta)}">${fmtNum(latest.kmsi_mom_delta, 2, true)}</strong></span>
+      `;
+
+      // Card 2: Fear & Greed Gauge
+      document.getElementById("kpi-gauge-wrap").innerHTML = renderFearGreedGauge(latest.kmsi_index, latest.regime_label);
+
+      // Card 3: Historical Percentile
+      const pct5y = latest.kmsi_percentile_5y;
+      const pctAll = latest.kmsi_percentile_all;
+      document.getElementById("kpi-pct-5y").textContent = fmtOrdinal(pct5y);
+      const pos = isNum(pct5y) ? Math.max(0, Math.min(100, pct5y)) : 50;
+      document.getElementById("kpi-pct-bar").innerHTML = `
+        <div class="relative w-full h-2.5 rounded-full overflow-hidden" style="background-color: var(--sidebar); border: 1px solid var(--card-border);">
+          <div style="width:${pos.toFixed(1)}%; height:100%; background-color: var(--primary);"></div>
+        </div>
+        <div class="flex justify-between text-xs font-mono-num text-muted mt-1">
+          <span>0th (Fear)</span><span>50th</span><span>100th (Greed)</span>
+        </div>
+      `;
+      document.getElementById("kpi-pct-all").innerHTML =
+        `All-Time Percentile: <strong class="text-fg">${fmtOrdinal(pctAll)}</strong> (${fmtPct(pctAll, 1)})`;
+
+      // Card 4: Momentum
+      const mom = latest.kmsi_momentum;
+      const momValEl = document.getElementById("kpi-mom-val");
+      momValEl.textContent = fmtSigma(mom, 2);
+      momValEl.style.color = deltaColor(mom);
+      const momPill = document.getElementById("kpi-mom-pill");
+      if (isNum(mom) && mom >= 0.35) {
+        momPill.className = "badge-tone tone-bullish";
+        momPill.textContent = "▲ Accelerating";
+      } else if (isNum(mom) && mom <= -0.35) {
+        momPill.className = "badge-tone tone-bearish";
+        momPill.textContent = "▼ Rolling Over";
+      } else {
+        momPill.className = "badge-tone tone-neutral";
+        momPill.textContent = "● Stable";
+      }
+
+      // Compact Market & Live KRX Flow Strip
+      const tiles = [
+        {
+          label: "KOSPI (^KS11)",
+          val: fmtNum(snap.kospi_close, 1),
+          sub: `1D <span style="color:${deltaColor(snap.kospi_1d_pct)}">${fmtPct(snap.kospi_1d_pct, 2, true)}</span> · YTD <span style="color:${deltaColor(snap.kospi_ytd_pct)}">${fmtPct(snap.kospi_ytd_pct, 1, true)}</span>`
+        },
+        {
+          label: "KOSDAQ (^KQ11)",
+          val: fmtNum(snap.kosdaq_close, 1),
+          sub: `1D <span style="color:${deltaColor(snap.kosdaq_1d_pct)}">${fmtPct(snap.kosdaq_1d_pct, 2, true)}</span> · 1M <span style="color:${deltaColor(snap.kosdaq_1m_pct)}">${fmtPct(snap.kosdaq_1m_pct, 1, true)}</span>`
+        },
+        {
+          label: "USD / KRW",
+          val: fmtNum(snap.usdkrw, 1),
+          sub: `1M <span style="color:${deltaColor(-(snap.usdkrw_1m_pct || 0))}">${fmtPct(snap.usdkrw_1m_pct, 2, true)}</span> · Vol ${fmtPct(snap.kospi_vol_20d, 1)}`
+        },
+        {
+          label: "KTB 10Y / 3Y",
+          val: isNum(snap.ktb_10y) ? `${fmtNum(snap.ktb_10y, 2)}%` : "—",
+          sub: `3Y ${fmtPct(snap.ktb_3y, 2)} · Spd ${fmtNum(snap.ktb_spread_bps, 1, true)} bps`
+        },
+        {
+          label: "KRX Retail (KOSPI)",
+          val: isNum(kospiF.personal_bn_krw) ? `${fmtNum(kospiF.personal_bn_krw, 1, true)} bn` : "—",
+          valColor: deltaColor(kospiF.personal_bn_krw),
+          sub: `Live ${escapeHtml(flows.bizdate || "—")} · Donghak Ants`
+        },
+        {
+          label: "KRX Foreign / Inst",
+          val: isNum(kospiF.foreign_bn_krw) ? `${fmtNum(kospiF.foreign_bn_krw, 1, true)} bn` : "—",
+          valColor: deltaColor(kospiF.foreign_bn_krw),
+          sub: `Inst <span style="color:${deltaColor(kospiF.institutional_bn_krw)}">${fmtNum(kospiF.institutional_bn_krw, 1, true)} bn</span>`
+        }
+      ];
+
+      document.getElementById("t1-market-strip").innerHTML = tiles.map(t => `
+        <div class="surface-card p-3">
+          <div class="text-xs font-semibold text-muted">${t.label}</div>
+          <div class="font-mono-num text-base font-bold mt-1" style="color:${t.valColor || "var(--foreground)"}">${t.val}</div>
+          <div class="font-mono-num text-xs text-muted mt-0.5">${t.sub}</div>
+        </div>
+      `).join("");
+
+      // 3-Pillar Telemetry Cards
+      const pillars = latest.pillars || {};
+      const pillarOrder = [
+        { key: "pillar_market_internals", code: "PILLAR 1", color: "--pillar-1" },
+        { key: "pillar_retail_macro", code: "PILLAR 2", color: "--pillar-2" },
+        { key: "pillar_search_news", code: "PILLAR 3", color: "--pillar-3" }
+      ];
+      document.getElementById("t1-pillar-cards").innerHTML = pillarOrder.map(po => {
+        const p = pillars[po.key] || {};
+        const pct = isNum(p.percentile) ? Math.max(0, Math.min(100, p.percentile)) : 50;
+        const wt = isNum(p.weight) ? `${Math.round(p.weight * 100)}%` : "—";
+        return `
+          <div class="surface-card p-4 sm:p-5 space-y-3" style="border-top: 3px solid var(${po.color});">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="swatch-sq" style="background-color: var(${po.color});"></span>
+                  <span class="text-xs font-bold uppercase tracking-wider text-muted">${po.code} · ${wt} Weight</span>
+                </div>
+                <h3 class="text-sm font-bold text-fg mt-1">${escapeHtml(p.name || po.key)}</h3>
+              </div>
+              <span class="badge-tone ${toneClass(p.tone)}">${toneGlyph(p.tone)} ${escapeHtml((p.tone || "neutral").toUpperCase())}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-mono-num text-2xl font-bold text-fg">${fmtSigma(p.score, 2)}</span>
+              <span class="font-mono-num text-xs font-semibold" style="color:${deltaColor(p.wow)}">1W Δ ${fmtNum(p.wow, 2, true)}</span>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono-num text-muted mb-1">
+                <span>5Y Percentile</span>
+                <strong class="text-fg">${fmtOrdinal(p.percentile)}</strong>
+              </div>
+              <div class="w-full h-2 rounded-full overflow-hidden" style="background-color: var(--sidebar);">
+                <div style="width:${pct.toFixed(1)}%; height:100%; background-color: var(${po.color});"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Contrarian Desk Assessment Banner
+      const deskBadge = document.getElementById("t1-desk-regime");
+      deskBadge.className = `badge-tone ${toneClass(latest.regime_tone)}`;
+      deskBadge.textContent = `${toneGlyph(latest.regime_tone)} ${latest.regime_label || "—"}`;
+      document.getElementById("t1-desk-summary").textContent = latest.contrarian_summary || "—";
+    }
+
+    function setT1Range(r) { STATE.t1Range = r; renderTab1ChartAndStats(); }
+    function toggleKospiOverlay() {
+      STATE.t1OverlayKospi = !STATE.t1OverlayKospi;
+      document.getElementById("t1-kospi-btn").classList.toggle("active", STATE.t1OverlayKospi);
+      renderTab1ChartAndStats();
+    }
+    function toggleEventMarkers() {
+      STATE.t1ShowEvents = !STATE.t1ShowEvents;
+      document.getElementById("t1-events-btn").classList.toggle("active", STATE.t1ShowEvents);
+      renderTab1ChartAndStats();
+    }
+    function toggleStatsDrawer() {
+      STATE.t1ShowStats = !STATE.t1ShowStats;
+      const btn = document.getElementById("t1-stats-btn");
+      btn.textContent = STATE.t1ShowStats ? "⊟ Hide Statistics" : "⊞ Show Statistics";
+      btn.classList.toggle("active", STATE.t1ShowStats);
+      document.getElementById("t1-stats-drawer").classList.toggle("hidden", !STATE.t1ShowStats);
+      if (STATE.t1ShowStats) renderTab1Stats();
+    }
+    function toggleT1Series(id) {
+      if (STATE.t1Hidden.has(id)) STATE.t1Hidden.delete(id);
+      else if (STATE.t1Hidden.size < T1_SERIES.length - 1) STATE.t1Hidden.add(id);
+      renderTab1ChartAndStats();
+    }
+    function hoverT1Series(id) {
+      STATE.t1HoverSeries = id;
+      const svg = document.querySelector("#t1-main-chart svg");
+      if (!svg) return;
+      svg.querySelectorAll("[data-series-id]").forEach(el => {
+        const sid = el.getAttribute("data-series-id");
+        if (!id) {
+          el.style.opacity = "";
+          el.style.strokeWidth = el.getAttribute("data-base-width") || "";
+        } else if (sid === id) {
+          el.style.opacity = "1";
+          el.style.strokeWidth = "2.9";
+        } else {
+          el.style.opacity = "0.22";
+        }
+      });
+    }
+
+    function renderTab1Stats() {
+      const ts = PAYLOAD.timeseries || {};
+      const dates = ts.dates || [];
+      const { start, end } = getSliceIndices(dates, STATE.t1Range);
+      document.getElementById("t1-stats-title").textContent =
+        `Window Summary Statistics (${dates[start] || "—"} → ${dates[end] || "—"} · ${STATE.t1Range})`;
+
+      const rows = [
+        ...T1_SERIES.map(s => ({ label: s.label, css: s.css, arr: (ts[s.id] || []).slice(start, end + 1), dec: 2 })),
+        { label: "KMSI Momentum (21D Z)", css: "--zero-line", arr: (ts.kmsi_momentum || []).slice(start, end + 1), dec: 2 },
+        { label: "KOSPI Close", css: "--series-kospi", arr: (ts.kospi || []).slice(start, end + 1), dec: 1 }
+      ];
+
+      document.getElementById("t1-stats-tbody").innerHTML = rows.map(r => {
+        const st = computeWindowStats(r.arr);
+        if (!st) return "";
+        return `<tr>
+          <td class="sticky-col font-sans font-semibold">
+            <span class="swatch-sq mr-1.5 align-middle" style="background-color: var(${r.css});"></span>${escapeHtml(r.label)}
+          </td>
+          <td>${fmtNum(st.low, r.dec)}</td>
+          <td>${fmtNum(st.high, r.dec)}</td>
+          <td>${fmtNum(st.first, r.dec)}</td>
+          <td class="font-bold">${fmtNum(st.last, r.dec)}</td>
+          <td>${fmtNum(st.median, r.dec)}</td>
+          <td>${fmtNum(st.avg, r.dec)}</td>
+          <td>${fmtNum(st.stddev, r.dec)}</td>
+          <td style="color:${deltaColor(st.zscore)}">${fmtNum(st.zscore, 2, true)}</td>
+          <td>${fmtPct(st.percentile, 1)}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderTab1ChartAndStats() {
+      renderRangeBar("t1-range-bar", STATE.t1Range, "setT1Range");
+      const legEl = document.getElementById("t1-legend");
+      legEl.innerHTML = T1_SERIES.map(s => `
+        <button type="button" class="legend-item ${STATE.t1Hidden.has(s.id) ? "dimmed" : ""}"
+          onclick="toggleT1Series('${s.id}')"
+          onmouseenter="hoverT1Series('${s.id}')"
+          onmouseleave="hoverT1Series(null)">
+          <span class="swatch-sq" style="background-color: var(${s.css});"></span>
+          <span>${escapeHtml(s.label)}</span>
+        </button>
+      `).join("") + (STATE.t1OverlayKospi ? `
+        <span class="legend-item" style="cursor:default;">
+          <span style="display:inline-block;width:14px;height:0;border-top:2px dashed var(--series-kospi);"></span>
+          <span class="text-muted">KOSPI (Right Axis)</span>
+        </span>` : "");
+
+      const container = document.getElementById("t1-main-chart");
+      const ts = PAYLOAD.timeseries || {};
+      const allDates = ts.dates || [];
+      if (!allDates.length) {
+        container.innerHTML = `<div class="p-6 text-center text-muted">No time-series data available.</div>`;
+        return;
+      }
+      const { start, end } = getSliceIndices(allDates, STATE.t1Range);
+      const dates = allDates.slice(start, end + 1);
+      const n = dates.length;
+
+      const W = getContainerWidth(container, 1080, 340);
+      const padL = 52;
+      const padR = STATE.t1OverlayKospi ? 66 : 48;
+      const padT = 28;
+      const topH = 290;
+      const gapH = 34;
+      const botH = 122;
+      const padB = 28;
+      const H = padT + topH + gapH + botH + padB;
+      const plotW = W - padL - padR;
+
+      const activeSeries = T1_SERIES.filter(s => !STATE.t1Hidden.has(s.id));
+      const slicedMap = {};
+      let minY = -1.8, maxY = 1.8;
+      activeSeries.forEach(s => {
+        const arr = (ts[s.id] || []).slice(start, end + 1);
+        slicedMap[s.id] = arr;
+        for (let i = 0; i < arr.length; i++) {
+          if (isNum(arr[i])) {
+            if (arr[i] < minY) minY = arr[i];
+            if (arr[i] > maxY) maxY = arr[i];
+          }
+        }
+      });
+      const yPad = Math.max(0.25, (maxY - minY) * 0.08);
+      const yT = niceTicks(minY - yPad, maxY + yPad, 6);
+
+      const xScale = i => padL + (i / Math.max(1, n - 1)) * plotW;
+      const yTopScale = v => padT + (1 - (v - yT.lo) / Math.max(yT.hi - yT.lo, 1e-6)) * topH;
+
+      // Secondary KOSPI axis
+      const kospiArr = (ts.kospi || []).slice(start, end + 1);
+      const kospiVals = kospiArr.filter(isNum);
+      let kT = { lo: 2000, hi: 3500, ticks: [2000, 2500, 3000, 3500] };
+      if (kospiVals.length) {
+        const kMin = Math.min(...kospiVals), kMax = Math.max(...kospiVals);
+        const kp = Math.max(20, (kMax - kMin) * 0.08);
+        kT = niceTicks(kMin - kp, kMax + kp, 5);
+      }
+      const yKospiScale = v => padT + (1 - (v - kT.lo) / Math.max(kT.hi - kT.lo, 1e-6)) * topH;
+
+      // Momentum panel scales
+      const momArr = (ts.kmsi_momentum || []).slice(start, end + 1);
+      const momVals = momArr.filter(isNum);
+      let mMin = -2.0, mMax = 2.0;
+      if (momVals.length) {
+        mMin = Math.min(mMin, ...momVals);
+        mMax = Math.max(mMax, ...momVals);
+      }
+      const mT = niceTicks(mMin * 1.05, mMax * 1.05, 4);
+      const botTop = padT + topH + gapH;
+      const yBotScale = v => botTop + (1 - (v - mT.lo) / Math.max(mT.hi - mT.lo, 1e-6)) * botH;
+
+      const cBorder = cssVar("--card-border");
+      const cCtrl = cssVar("--border");
+      const cMuted = cssVar("--muted-foreground");
+      const cZero = cssVar("--zero-line");
+      const cPrimary = cssVar("--primary");
+      const cCard = cssVar("--card");
+      const cSucc = cssVar("--success");
+      const cErr = cssVar("--error");
+      const cBandGreed = cssVar("--band-greed");
+      const cBandFear = cssVar("--band-fear");
+      const cKmsi = cssVar("--kmsi-main");
+      const cKospi = cssVar("--series-kospi");
+
+      // Extreme regime shading bands (>= +1.5σ and <= -1.5σ)
+      let bandsSvg = "";
+      if (yT.hi > 1.5) {
+        const y15 = yTopScale(1.5);
+        bandsSvg += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${Math.max(0, y15 - padT).toFixed(1)}" fill="${cBandGreed}"/>`;
+        bandsSvg += `<line x1="${padL}" y1="${y15.toFixed(1)}" x2="${padL + plotW}" y2="${y15.toFixed(1)}" stroke="${cCtrl}" stroke-width="1" stroke-dasharray="4 4"/>`;
+        bandsSvg += `<text x="${padL + plotW + 6}" y="${(y15 + 4).toFixed(1)}" fill="${cMuted}" class="font-mono-num">+1.5σ</text>`;
+      }
+      if (yT.lo < -1.5) {
+        const yNeg15 = yTopScale(-1.5);
+        bandsSvg += `<rect x="${padL}" y="${yNeg15.toFixed(1)}" width="${plotW}" height="${Math.max(0, padT + topH - yNeg15).toFixed(1)}" fill="${cBandFear}"/>`;
+        bandsSvg += `<line x1="${padL}" y1="${yNeg15.toFixed(1)}" x2="${padL + plotW}" y2="${yNeg15.toFixed(1)}" stroke="${cCtrl}" stroke-width="1" stroke-dasharray="4 4"/>`;
+        bandsSvg += `<text x="${padL + plotW + 6}" y="${(yNeg15 + 4).toFixed(1)}" fill="${cMuted}" class="font-mono-num">-1.5σ</text>`;
+      }
+      // Subtle ±0.75σ threshold guides
+      [0.75, -0.75].forEach(th => {
+        if (th > yT.lo && th < yT.hi) {
+          const yTh = yTopScale(th);
+          bandsSvg += `<line x1="${padL}" y1="${yTh.toFixed(1)}" x2="${padL + plotW}" y2="${yTh.toFixed(1)}" stroke="${cBorder}" stroke-width="1" stroke-dasharray="2 5" opacity="0.8"/>`;
+        }
+      });
+
+      // Top Horizontal Gridlines & Left Axis Ticks
+      const topGridSvg = yT.ticks.map(t => {
+        const y = yTopScale(t);
+        const isZero = Math.abs(t) < 1e-6;
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isZero ? cZero : cBorder}" stroke-width="${isZero ? 1.5 : 1}" ${isZero ? "" : 'stroke-dasharray="3 3"'}/>
+                <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${fmtNum(t, 1, t !== 0)}</text>`;
+      }).join("");
+
+      // Right Axis Ticks (KOSPI)
+      let kospiAxisSvg = "";
+      let kospiPathSvg = "";
+      if (STATE.t1OverlayKospi) {
+        kospiAxisSvg = kT.ticks.map(t => {
+          const y = yKospiScale(t);
+          return `<text x="${padL + plotW + 8}" y="${(y + 4).toFixed(1)}" fill="${cKospi}" text-anchor="start" class="font-mono-num">${Math.round(t).toLocaleString()}</text>`;
+        }).join("");
+        const kPts = kospiArr.map((v, i) => isNum(v) ? [xScale(i), yKospiScale(v)] : null);
+        kospiPathSvg = `<path d="${buildPath(kPts)}" fill="none" stroke="${cKospi}" stroke-width="1.7" stroke-dasharray="5 3" stroke-linejoin="round"/>`;
+      }
+
+      // Event Markers (Korean Macro Milestones)
+      const eventsInWin = [];
+      let eventsSvg = "";
+      if (STATE.t1ShowEvents) {
+        const allEv = PAYLOAD.events || [];
+        let lastLabelX = -999;
+        allEv.forEach(ev => {
+          if (ev.date >= dates[0] && ev.date <= dates[n - 1]) {
+            let idx = 0;
+            for (let i = 0; i < n; i++) {
+              if (dates[i] >= ev.date) { idx = i; break; }
+            }
+            const ex = xScale(idx);
+            eventsInWin.push({ idx, date: ev.date, label: ev.label, x: ex });
+            eventsSvg += `<line x1="${ex.toFixed(1)}" y1="${padT}" x2="${ex.toFixed(1)}" y2="${padT + topH}" stroke="${cCtrl}" stroke-width="1" stroke-dasharray="3 3"/>`;
+            eventsSvg += `<circle cx="${ex.toFixed(1)}" cy="${padT}" r="3.8" fill="${cPrimary}" stroke="${cCard}" stroke-width="1.4"/>`;
+            if (ex - lastLabelX > 125 && ex > padL + 20 && ex < padL + plotW - 45) {
+              const shortLbl = ev.label.length > 20 ? ev.label.slice(0, 19) + "…" : ev.label;
+              eventsSvg += `<text x="${ex.toFixed(1)}" y="${padT - 9}" fill="${cMuted}" text-anchor="middle">${escapeHtml(shortLbl)}</text>`;
+              lastLabelX = ex;
+            }
+          }
+        });
+      }
+
+      // Series Area Fill for Headline KMSI + Multi-Line Paths
+      let areaSvg = "";
+      if (!STATE.t1Hidden.has("kmsi_score") && slicedMap.kmsi_score) {
+        const zeroY = Math.max(padT, Math.min(padT + topH, yTopScale(0)));
+        const pts = slicedMap.kmsi_score.map((v, i) => isNum(v) ? [xScale(i), yTopScale(v)] : null);
+        const validPts = pts.filter(Boolean);
+        if (validPts.length >= 2) {
+          const lineD = buildPath(pts);
+          const firstX = validPts[0][0].toFixed(1);
+          const lastX = validPts[validPts.length - 1][0].toFixed(1);
+          areaSvg = `<defs>
+            <linearGradient id="kmsiAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${cKmsi}" stop-opacity="0.14"/>
+              <stop offset="100%" stop-color="${cKmsi}" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          <path d="${lineD} L${lastX},${zeroY.toFixed(1)} L${firstX},${zeroY.toFixed(1)} Z" fill="url(#kmsiAreaGrad)"/>`;
+        }
+      }
+
+      const linesSvg = activeSeries.map(s => {
+        const arr = slicedMap[s.id] || [];
+        const pts = arr.map((v, i) => isNum(v) ? [xScale(i), yTopScale(v)] : null);
+        const col = cssVar(s.css);
+        return `<path data-series-id="${s.id}" data-base-width="${s.width}" d="${buildPath(pts)}" fill="none" stroke="${col}" stroke-width="${s.width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      }).join("");
+
+      // Bottom Panel: KMSI Momentum Diverging Histogram + Subtle Line
+      const botZeroY = Math.max(botTop, Math.min(botTop + botH, yBotScale(0)));
+      const botGridSvg = mT.ticks.map(t => {
+        const y = yBotScale(t);
+        const isZ = Math.abs(t) < 1e-6;
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isZ ? cZero : cBorder}" stroke-width="${isZ ? 1.5 : 1}" ${isZ ? "" : 'stroke-dasharray="3 3"'}/>
+                <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${fmtNum(t, 1, t !== 0)}</text>`;
+      }).join("");
+
+      const stride = Math.max(1, Math.floor(n / 260));
+      const barW = Math.max(1.4, Math.min(7, (plotW / Math.ceil(n / stride)) * 0.72));
+      let barsSvg = "";
+      for (let i = 0; i < n; i += stride) {
+        const v = momArr[i];
+        if (!isNum(v)) continue;
+        const bx = xScale(i) - barW / 2;
+        const by = yBotScale(v);
+        const top = Math.min(by, botZeroY);
+        const h = Math.max(0.8, Math.abs(botZeroY - by));
+        barsSvg += `<rect x="${bx.toFixed(1)}" y="${top.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${v >= 0 ? cSucc : cErr}" opacity="0.68"/>`;
+      }
+      const momLinePts = momArr.map((v, i) => isNum(v) ? [xScale(i), yBotScale(v)] : null);
+      const momLineSvg = `<path d="${buildPath(momLinePts)}" fill="none" stroke="${cKmsi}" stroke-width="1.2" opacity="0.55"/>`;
+
+      // Date X-Axis Ticks
+      const dTicks = buildDateTicks(dates, W < 600 ? 4 : 8);
+      const xAxisSvg = dTicks.map(t => {
+        const tx = xScale(t.idx);
+        return `<text x="${tx.toFixed(1)}" y="${H - 6}" fill="${cMuted}" text-anchor="middle" class="font-mono-num">${escapeHtml(t.label)}</text>`;
+      }).join("");
+
+      container.innerHTML = `
+        <svg id="t1-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">
+          ${bandsSvg}
+          ${topGridSvg}
+          ${kospiAxisSvg}
+          ${eventsSvg}
+          ${areaSvg}
+          ${kospiPathSvg}
+          ${linesSvg}
+          <text x="${padL}" y="${botTop - 10}" fill="${cMuted}" style="font-weight:700;">KMSI Momentum (21D RoC Z-Score)</text>
+          ${botGridSvg}
+          ${barsSvg}
+          ${momLineSvg}
+          ${xAxisSvg}
+          <line id="t1-xhair" x1="0" y1="${padT}" x2="0" y2="${botTop + botH}" stroke="${cMuted}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+          <g id="t1-dots" visibility="hidden"></g>
+          <rect id="t1-overlay" x="${padL}" y="${padT}" width="${plotW}" height="${topH + gapH + botH}" fill="transparent" style="cursor:crosshair;"/>
+        </svg>
+      `;
+
+      // Interactive Synchronized Hover Crosshair
+      const overlay = document.getElementById("t1-overlay");
+      const xhair = document.getElementById("t1-xhair");
+      const dotsG = document.getElementById("t1-dots");
+
+      const onMove = (ev) => {
+        const rect = overlay.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+        const idx = Math.round((relX / Math.max(1, rect.width)) * (n - 1));
+        const cx = xScale(idx);
+        xhair.setAttribute("x1", cx.toFixed(1));
+        xhair.setAttribute("x2", cx.toFixed(1));
+        xhair.setAttribute("visibility", "visible");
+
+        let dotsHtml = "";
+        let rowsHtml = "";
+        activeSeries.forEach(s => {
+          const val = (slicedMap[s.id] || [])[idx];
+          const col = cssVar(s.css);
+          if (isNum(val)) {
+            dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${yTopScale(val).toFixed(1)}" r="4" fill="${col}" stroke="${cCard}" stroke-width="1.6"/>`;
+          }
+          rowsHtml += `<div class="flex items-center justify-between gap-4 py-0.5">
+            <span class="flex items-center gap-1.5"><span class="swatch-sq" style="background-color:${col};"></span><span>${escapeHtml(s.label)}</span></span>
+            <strong class="font-mono-num">${fmtSigma(val, 2)}</strong>
+          </div>`;
+        });
+        const mv = momArr[idx];
+        if (isNum(mv)) {
+          dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${yBotScale(mv).toFixed(1)}" r="3.6" fill="${mv >= 0 ? cSucc : cErr}" stroke="${cCard}" stroke-width="1.5"/>`;
+        }
+        rowsHtml += `<div class="flex items-center justify-between gap-4 py-0.5 border-t border-hairline mt-1 pt-1">
+          <span class="text-muted">Momentum (21D Z)</span>
+          <strong class="font-mono-num" style="color:${deltaColor(mv)}">${fmtSigma(mv, 2)}</strong>
+        </div>`;
+        if (STATE.t1OverlayKospi) {
+          const kv = kospiArr[idx];
+          if (isNum(kv)) {
+            dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${yKospiScale(kv).toFixed(1)}" r="3.5" fill="${cKospi}" stroke="${cCard}" stroke-width="1.4"/>`;
+          }
+          rowsHtml += `<div class="flex items-center justify-between gap-4 py-0.5">
+            <span class="text-muted">KOSPI Close</span>
+            <strong class="font-mono-num">${fmtNum(kv, 1)}</strong>
+          </div>`;
+        }
+        dotsG.innerHTML = dotsHtml;
+        dotsG.setAttribute("visibility", "visible");
+
+        // Check nearby Korean macro event (±10 trading days)
+        const nearEv = eventsInWin.find(e => Math.abs(e.idx - idx) <= 10);
+        const evHtml = nearEv
+          ? `<div class="mt-1.5 px-2 py-1 rounded text-xs font-semibold" style="background-color: color-mix(in srgb, var(--primary) 13%, transparent); color: var(--primary);">★ ${escapeHtml(nearEv.date)}: ${escapeHtml(nearEv.label)}</div>`
+          : "";
+
+        showTooltip(ev, `
+          <div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline">${escapeHtml(dates[idx])}</div>
+          ${rowsHtml}
+          ${evHtml}
+        `);
+      };
+      const onLeave = () => {
+        xhair.setAttribute("visibility", "hidden");
+        dotsG.setAttribute("visibility", "hidden");
+        hideTooltip();
+      };
+      overlay.addEventListener("mousemove", onMove);
+      overlay.addEventListener("mouseleave", onLeave);
+
+      if (STATE.t1ShowStats) renderTab1Stats();
+    }
+
+    function renderTab1() {
+      renderTab1Hero();
+      renderTab1ChartAndStats();
+    }
+
+    /* ==================================================================
+       6. GENERIC MULTI-LINE & DUAL-AXIS SVG CHART ENGINE (TABS 2, 3, 4)
+       ================================================================== */
+    function renderMultiLineChart(cfg) {
+      const container = document.getElementById(cfg.containerId);
+      if (!container) return;
+      const dates = cfg.dates || [];
+      const n = dates.length;
+      if (!n) {
+        container.innerHTML = `<div class="p-6 text-center text-muted">No observations in selected window.</div>`;
+        return;
+      }
+      const W = getContainerWidth(container, 620, 320);
+      const H = cfg.height || 280;
+      const padL = cfg.padL || 54;
+      const padR = cfg.padR || 20;
+      const padT = 18;
+      const padB = 28;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      let minY = Infinity, maxY = -Infinity;
+      cfg.series.forEach(s => {
+        (s.data || []).forEach(v => {
+          if (isNum(v)) {
+            if (v < minY) minY = v;
+            if (v > maxY) maxY = v;
+          }
+        });
+      });
+      if (!Number.isFinite(minY)) { minY = -2; maxY = 2; }
+      if (isNum(cfg.anchorY)) {
+        minY = Math.min(minY, cfg.anchorY);
+        maxY = Math.max(maxY, cfg.anchorY);
+      }
+      const padVal = Math.max((maxY - minY) * 0.08, 0.2);
+      const yT = niceTicks(minY - padVal, maxY + padVal, 5);
+      const xScale = i => padL + (i / Math.max(1, n - 1)) * plotW;
+      const yScale = v => padT + (1 - (v - yT.lo) / Math.max(yT.hi - yT.lo, 1e-6)) * plotH;
+
+      const cBorder = cssVar("--card-border");
+      const cMuted = cssVar("--muted-foreground");
+      const cZero = cssVar("--zero-line");
+      const cCard = cssVar("--card");
+
+      const gridSvg = yT.ticks.map(t => {
+        const y = yScale(t);
+        const isAnchor = isNum(cfg.anchorY) && Math.abs(t - cfg.anchorY) < 1e-6;
+        const lbl = cfg.yFmt ? cfg.yFmt(t) : fmtNum(t, cfg.yDec ?? 1, cfg.ySigned ?? false);
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isAnchor ? cZero : cBorder}" stroke-width="${isAnchor ? 1.5 : 1}" ${isAnchor ? "" : 'stroke-dasharray="3 3"'}/>
+                <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${escapeHtml(lbl)}</text>`;
+      }).join("");
+
+      let anchorExtra = "";
+      if (isNum(cfg.anchorY) && cfg.anchorY >= yT.lo && cfg.anchorY <= yT.hi) {
+        const ay = yScale(cfg.anchorY);
+        anchorExtra = `<line x1="${padL}" y1="${ay.toFixed(1)}" x2="${padL + plotW}" y2="${ay.toFixed(1)}" stroke="${cZero}" stroke-width="1.5"/>`;
+      }
+
+      const pathsSvg = cfg.series.map(s => {
+        const pts = (s.data || []).map((v, i) => isNum(v) ? [xScale(i), yScale(v)] : null);
+        const col = cssVar(s.css);
+        return `<path d="${buildPath(pts)}" fill="none" stroke="${col}" stroke-width="${s.width || 2.0}" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>`;
+      }).join("");
+
+      const dTicks = buildDateTicks(dates, W < 520 ? 4 : 6);
+      const xAxisSvg = dTicks.map(t =>
+        `<text x="${xScale(t.idx).toFixed(1)}" y="${H - 6}" fill="${cMuted}" text-anchor="middle" class="font-mono-num">${escapeHtml(t.label)}</text>`
+      ).join("");
+
+      const uid = cfg.containerId;
+      container.innerHTML = `
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">
+          ${gridSvg}
+          ${anchorExtra}
+          ${pathsSvg}
+          ${xAxisSvg}
+          <line id="${uid}-xhair" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${cMuted}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+          <g id="${uid}-dots" visibility="hidden"></g>
+          <rect id="${uid}-ov" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;"/>
+        </svg>
+      `;
+
+      const ov = document.getElementById(`${uid}-ov`);
+      const xh = document.getElementById(`${uid}-xhair`);
+      const dg = document.getElementById(`${uid}-dots`);
+      ov.addEventListener("mousemove", ev => {
+        const rect = ov.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+        const idx = Math.round((relX / Math.max(1, rect.width)) * (n - 1));
+        const cx = xScale(idx);
+        xh.setAttribute("x1", cx.toFixed(1));
+        xh.setAttribute("x2", cx.toFixed(1));
+        xh.setAttribute("visibility", "visible");
+
+        let dotsHtml = "", rowsHtml = "";
+        cfg.series.forEach(s => {
+          const val = (s.data || [])[idx];
+          const col = cssVar(s.css);
+          if (isNum(val)) {
+            dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${yScale(val).toFixed(1)}" r="3.8" fill="${col}" stroke="${cCard}" stroke-width="1.5"/>`;
+          }
+          const formatted = cfg.tipFmt ? cfg.tipFmt(val, s) : fmtNum(val, cfg.yDec ?? 2, cfg.ySigned ?? false);
+          rowsHtml += `<div class="flex items-center justify-between gap-4 py-0.5">
+            <span class="flex items-center gap-1.5"><span class="swatch-sq" style="background-color:${col};"></span><span>${escapeHtml(s.label)}</span></span>
+            <strong class="font-mono-num">${formatted}</strong>
+          </div>`;
+        });
+        dg.innerHTML = dotsHtml;
+        dg.setAttribute("visibility", "visible");
+        showTooltip(ev, `<div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline">${escapeHtml(dates[idx])}</div>${rowsHtml}`);
+      });
+      ov.addEventListener("mouseleave", () => {
+        xh.setAttribute("visibility", "hidden");
+        dg.setAttribute("visibility", "hidden");
+        hideTooltip();
+      });
+    }
+
+    function renderDualAxisChart(cfg) {
+      const container = document.getElementById(cfg.containerId);
+      if (!container) return;
+      const dates = cfg.dates || [];
+      const n = dates.length;
+      if (!n) return;
+
+      const W = getContainerWidth(container, 620, 320);
+      const H = cfg.height || 280;
+      const padL = 56, padR = 54, padT = 18, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      const lVals = cfg.left.data.filter(isNum);
+      const rVals = cfg.right.data.filter(isNum);
+      const lMin = lVals.length ? Math.min(...lVals) : 1000;
+      const lMax = lVals.length ? Math.max(...lVals) : 1500;
+      const rMin = rVals.length ? Math.min(0, ...rVals) : 0;
+      const rMax = rVals.length ? Math.max(...rVals) : 40;
+
+      const lT = niceTicks(lMin - (lMax - lMin) * 0.08, lMax + (lMax - lMin) * 0.08, 5);
+      const rT = niceTicks(Math.max(0, rMin), rMax * 1.08, 5);
+
+      const xScale = i => padL + (i / Math.max(1, n - 1)) * plotW;
+      const yL = v => padT + (1 - (v - lT.lo) / Math.max(lT.hi - lT.lo, 1e-6)) * plotH;
+      const yR = v => padT + (1 - (v - rT.lo) / Math.max(rT.hi - rT.lo, 1e-6)) * plotH;
+
+      const cBorder = cssVar("--card-border");
+      const cMuted = cssVar("--muted-foreground");
+      const cCard = cssVar("--card");
+      const cLeft = cssVar(cfg.left.css);
+      const cRight = cssVar(cfg.right.css);
+
+      const gridSvg = lT.ticks.map(t => {
+        const y = yL(t);
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${cBorder}" stroke-width="1" stroke-dasharray="3 3"/>
+                <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cLeft}" text-anchor="end" class="font-mono-num">${cfg.left.yFmt(t)}</text>`;
+      }).join("");
+      const rAxisSvg = rT.ticks.map(t => {
+        const y = yR(t);
+        return `<text x="${padL + plotW + 8}" y="${(y + 4).toFixed(1)}" fill="${cRight}" text-anchor="start" class="font-mono-num">${cfg.right.yFmt(t)}</text>`;
+      }).join("");
+
+      const rPts = cfg.right.data.map((v, i) => isNum(v) ? [xScale(i), yR(v)] : null);
+      const rValid = rPts.filter(Boolean);
+      const rPathD = buildPath(rPts);
+      const rAreaD = rValid.length >= 2
+        ? `${rPathD} L${rValid[rValid.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)} L${rValid[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} Z`
+        : "";
+
+      const lPts = cfg.left.data.map((v, i) => isNum(v) ? [xScale(i), yL(v)] : null);
+      const lPathD = buildPath(lPts);
+
+      const dTicks = buildDateTicks(dates, W < 520 ? 4 : 6);
+      const xAxisSvg = dTicks.map(t =>
+        `<text x="${xScale(t.idx).toFixed(1)}" y="${H - 6}" fill="${cMuted}" text-anchor="middle" class="font-mono-num">${escapeHtml(t.label)}</text>`
+      ).join("");
+
+      const uid = cfg.containerId;
+      container.innerHTML = `
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">
+          ${gridSvg}
+          ${rAxisSvg}
+          ${rAreaD ? `<path d="${rAreaD}" fill="${cRight}" opacity="0.14"/>` : ""}
+          <path d="${rPathD}" fill="none" stroke="${cRight}" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="${lPathD}" fill="none" stroke="${cLeft}" stroke-width="2.2" stroke-linejoin="round"/>
+          ${xAxisSvg}
+          <line id="${uid}-xhair" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${cMuted}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+          <g id="${uid}-dots" visibility="hidden"></g>
+          <rect id="${uid}-ov" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;"/>
+        </svg>
+      `;
+
+      const ov = document.getElementById(`${uid}-ov`);
+      const xh = document.getElementById(`${uid}-xhair`);
+      const dg = document.getElementById(`${uid}-dots`);
+      ov.addEventListener("mousemove", ev => {
+        const rect = ov.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+        const idx = Math.round((relX / Math.max(1, rect.width)) * (n - 1));
+        const cx = xScale(idx);
+        xh.setAttribute("x1", cx.toFixed(1));
+        xh.setAttribute("x2", cx.toFixed(1));
+        xh.setAttribute("visibility", "visible");
+        const lv = cfg.left.data[idx], rv = cfg.right.data[idx];
+        let dots = "";
+        if (isNum(lv)) dots += `<circle cx="${cx.toFixed(1)}" cy="${yL(lv).toFixed(1)}" r="4" fill="${cLeft}" stroke="${cCard}" stroke-width="1.5"/>`;
+        if (isNum(rv)) dots += `<circle cx="${cx.toFixed(1)}" cy="${yR(rv).toFixed(1)}" r="3.8" fill="${cRight}" stroke="${cCard}" stroke-width="1.5"/>`;
+        dg.innerHTML = dots;
+        dg.setAttribute("visibility", "visible");
+        showTooltip(ev, `
+          <div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline">${escapeHtml(dates[idx])}</div>
+          <div class="flex items-center justify-between gap-4 py-0.5">
+            <span class="flex items-center gap-1.5"><span class="swatch-sq" style="background-color:${cLeft};"></span><span>${escapeHtml(cfg.left.label)}</span></span>
+            <strong class="font-mono-num">${cfg.left.tipFmt(lv)}</strong>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-0.5">
+            <span class="flex items-center gap-1.5"><span class="swatch-sq" style="background-color:${cRight};"></span><span>${escapeHtml(cfg.right.label)}</span></span>
+            <strong class="font-mono-num">${cfg.right.tipFmt(rv)}</strong>
+          </div>
+        `);
+      });
+      ov.addEventListener("mouseleave", () => {
+        xh.setAttribute("visibility", "hidden");
+        dg.setAttribute("visibility", "hidden");
+        hideTooltip();
+      });
+    }
+
+    /* ==================================================================
+       7. TAB 2 — MARKET INTERNALS & 10-STOCK BREADTH
+       ================================================================== */
+    function setT2Range(r) { STATE.t2Range = r; renderTab2Charts(); }
+    function toggleT2Series(id) {
+      if (STATE.t2Hidden.has(id)) STATE.t2Hidden.delete(id);
+      else if (STATE.t2Hidden.size < T2_REL_SERIES.length - 1) STATE.t2Hidden.add(id);
+      renderTab2Charts();
+    }
+    function sortBreadth(col) {
+      if (STATE.breadthSort.col === col) {
+        STATE.breadthSort.dir = STATE.breadthSort.dir === "asc" ? "desc" : "asc";
+      } else {
+        STATE.breadthSort = { col, dir: col === "name" || col === "sector" ? "asc" : "desc" };
+      }
+      renderBreadthTable();
+    }
+
+    function renderTab2Snapshot() {
+      const snap = (PAYLOAD.latest && PAYLOAD.latest.market_snapshot) || {};
+      const cards = [
+        { title: "KOSPI", val: fmtNum(snap.kospi_close, 1), sub: `1D ${fmtPct(snap.kospi_1d_pct, 2, true)} · 1M ${fmtPct(snap.kospi_1m_pct, 1, true)}`, color: deltaColor(snap.kospi_1d_pct) },
+        { title: "KOSDAQ", val: fmtNum(snap.kosdaq_close, 1), sub: `1D ${fmtPct(snap.kosdaq_1d_pct, 2, true)} · 1M ${fmtPct(snap.kosdaq_1m_pct, 1, true)}`, color: deltaColor(snap.kosdaq_1d_pct) },
+        { title: "USD / KRW", val: fmtNum(snap.usdkrw, 1), sub: `1M Change ${fmtPct(snap.usdkrw_1m_pct, 2, true)}`, color: deltaColor(-(snap.usdkrw_1m_pct || 0)) },
+        { title: "EWY (USD)", val: isNum(snap.ewy_close) ? `$${fmtNum(snap.ewy_close, 2)}` : "—", sub: `1M Return ${fmtPct(snap.ewy_1m_pct, 2, true)}`, color: deltaColor(snap.ewy_1m_pct) },
+        { title: "KOSPI 20D Vol", val: fmtPct(snap.kospi_vol_20d, 1), sub: `US VIX ${fmtNum(snap.vix, 1)}`, color: "var(--foreground)" },
+        { title: "KTB 10Y / 3Y", val: isNum(snap.ktb_10y) ? `${fmtNum(snap.ktb_10y, 2)}%` : "—", sub: `3Y ${fmtPct(snap.ktb_3y, 2)} · ${fmtNum(snap.ktb_spread_bps, 1, true)} bps`, color: "var(--foreground)" }
+      ];
+      document.getElementById("t2-snapshot-strip").innerHTML = cards.map(c => `
+        <div class="surface-card p-3">
+          <div class="text-xs font-semibold text-muted">${c.title}</div>
+          <div class="font-mono-num text-lg font-bold mt-1 text-fg">${c.val}</div>
+          <div class="font-mono-num text-xs mt-0.5" style="color:${c.color}">${c.sub}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderTab2Charts() {
+      renderRangeBar("t2-range-bar", STATE.t2Range, "setT2Range");
+      const ts = PAYLOAD.timeseries || {};
+      const allDates = ts.dates || [];
+      const { start, end } = getSliceIndices(allDates, STATE.t2Range);
+      const dates = allDates.slice(start, end + 1);
+
+      document.getElementById("t2-rel-legend").innerHTML = T2_REL_SERIES.map(s => `
+        <button type="button" class="legend-item ${STATE.t2Hidden.has(s.id) ? "dimmed" : ""}" onclick="toggleT2Series('${s.id}')">
+          <span class="swatch-sq" style="background-color: var(${s.css});"></span>
+          <span>${escapeHtml(s.label)}</span>
+        </button>
+      `).join("");
+
+      const rebase = (arr) => {
+        const base = arr.find(v => isNum(v) && v > 0);
+        if (!isNum(base)) return arr.map(() => null);
+        return arr.map(v => isNum(v) ? (v / base) * 100.0 : null);
+      };
+
+      const relSeries = T2_REL_SERIES.filter(s => !STATE.t2Hidden.has(s.id)).map(s => ({
+        ...s,
+        data: rebase((ts[s.id] || []).slice(start, end + 1))
+      }));
+
+      renderMultiLineChart({
+        containerId: "t2-rel-chart",
+        dates,
+        series: relSeries,
+        anchorY: 100,
+        height: 280,
+        yDec: 0,
+        yFmt: v => Math.round(v).toLocaleString(),
+        tipFmt: v => isNum(v) ? `${fmtNum(v, 1)} (${fmtPct(v - 100, 1, true)})` : "—"
+      });
+
+      document.getElementById("t2-stress-legend").innerHTML = `
+        <span class="inline-flex items-center gap-1.5 font-semibold"><span class="swatch-sq" style="background-color: var(--series-fx);"></span>USD/KRW (Left Axis)</span>
+        <span class="inline-flex items-center gap-1.5 font-semibold"><span class="swatch-sq" style="background-color: var(--pillar-1);"></span>20D KOSPI Realized Vol % (Right Axis)</span>
+      `;
+
+      renderDualAxisChart({
+        containerId: "t2-stress-chart",
+        dates,
+        height: 280,
+        left: {
+          label: "USD/KRW",
+          css: "--series-fx",
+          data: (ts.usdkrw || []).slice(start, end + 1),
+          yFmt: v => Math.round(v).toLocaleString(),
+          tipFmt: v => fmtNum(v, 1)
+        },
+        right: {
+          label: "KOSPI 20D Vol",
+          css: "--pillar-1",
+          data: (ts.kospi_vol_20d || []).slice(start, end + 1),
+          yFmt: v => `${Math.round(v)}%`,
+          tipFmt: v => fmtPct(v, 1)
+        }
+      });
+    }
+
+    function renderBreadthTable() {
+      const stocks = [...(PAYLOAD.breadth_stocks || [])];
+      const aboveCnt = stocks.filter(s => s.above_50dma).length;
+      const total = stocks.length || 1;
+      const pctAbove = (aboveCnt / total) * 100;
+      const meterColor = pctAbove >= 60 ? "var(--success)" : pctAbove <= 30 ? "var(--error)" : "var(--warning)";
+
+      document.getElementById("t2-breadth-meter").innerHTML = `
+        <div class="flex items-center gap-2.5">
+          <span class="font-mono-num text-xs font-bold text-fg">${aboveCnt} / ${stocks.length} Above 50DMA (${Math.round(pctAbove)}%)</span>
+          <div class="w-28 h-2.5 rounded-full overflow-hidden" style="background-color: var(--sidebar); border: 1px solid var(--card-border);">
+            <div style="width:${pctAbove.toFixed(0)}%; height:100%; background-color:${meterColor};"></div>
+          </div>
+        </div>
+      `;
+
+      const { col, dir } = STATE.breadthSort;
+      stocks.sort((a, b) => {
+        const av = a[col], bv = b[col];
+        if (typeof av === "string") return dir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
+        const na = isNum(av) ? av : (av === true ? 1 : av === false ? 0 : -1e9);
+        const nb = isNum(bv) ? bv : (bv === true ? 1 : bv === false ? 0 : -1e9);
+        return dir === "asc" ? na - nb : nb - na;
+      });
+
+      ["name", "sector", "close", "ret_1d_pct", "ret_21d_pct", "ret_63d_pct", "dist_50dma_pct", "above_50dma"].forEach(k => {
+        const el = document.getElementById("bsort-" + k);
+        if (el) el.textContent = col === k ? (dir === "asc" ? "▲" : "▼") : "";
+      });
+
+      const maxAbsDist = Math.max(10, ...stocks.map(s => Math.abs(s.dist_50dma_pct || 0)));
+      document.getElementById("t2-breadth-tbody").innerHTML = stocks.map(s => {
+        const d = s.dist_50dma_pct;
+        const barW = isNum(d) ? Math.min(100, (Math.abs(d) / maxAbsDist) * 100) : 0;
+        const sparkCol = s.above_50dma ? "--success" : "--error";
+        return `<tr>
+          <td class="sticky-col">
+            <div class="font-bold text-fg">${escapeHtml(s.name)}</div>
+            <div class="font-mono-num text-xs text-muted">${escapeHtml(s.ticker)}</div>
+          </td>
+          <td style="text-align:left;" class="text-muted">${escapeHtml(s.sector || "—")}</td>
+          <td class="font-mono-num font-semibold">${fmtNum(s.close, 0)}</td>
+          <td class="font-mono-num" style="color:${deltaColor(s.ret_1d_pct)}">${fmtPct(s.ret_1d_pct, 2, true)}</td>
+          <td class="font-mono-num" style="color:${deltaColor(s.ret_21d_pct)}">${fmtPct(s.ret_21d_pct, 1, true)}</td>
+          <td class="font-mono-num" style="color:${deltaColor(s.ret_63d_pct)}">${fmtPct(s.ret_63d_pct, 1, true)}</td>
+          <td>
+            <div class="inline-flex items-center gap-2 justify-end">
+              <div class="w-16 h-2 rounded overflow-hidden flex items-center" style="background-color: var(--sidebar);">
+                <div style="width:${barW.toFixed(0)}%; height:100%; background-color:${deltaColor(d)};"></div>
+              </div>
+              <span class="font-mono-num font-semibold w-14 text-right" style="color:${deltaColor(d)}">${fmtPct(d, 1, true)}</span>
+            </div>
+          </td>
+          <td>${s.above_50dma
+            ? `<span class="badge-tone tone-bullish">▲ Above 50D</span>`
+            : `<span class="badge-tone tone-bearish">▼ Below 50D</span>`}</td>
+          <td>${renderSparklineSvg(s.sparkline_63d, sparkCol, false)}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderP1Components() {
+      const p1 = (PAYLOAD.components || []).filter(c => c.pillar === "pillar_market_internals");
+      document.getElementById("t2-p1-tbody").innerHTML = p1.map(c => `
+        <tr>
+          <td class="sticky-col font-semibold text-fg">${escapeHtml(c.name)}</td>
+          <td class="font-mono-num font-bold">${escapeHtml(c.sign)}</td>
+          <td style="text-align:left;" class="text-muted">${escapeHtml(c.source)}</td>
+          <td class="font-mono-num">${c.lag_days ?? 0}</td>
+          <td class="font-mono-num font-bold" style="color:${deltaColor(c.latest_z)}">${fmtSigma(c.latest_z, 2)}</td>
+          <td class="font-mono-num" style="color:${deltaColor(c.wow_delta)}">${fmtNum(c.wow_delta, 2, true)}</td>
+          <td class="font-mono-num">${fmtOrdinal(c.percentile_5y)}</td>
+          <td>${renderSparklineSvg(c.sparkline_63d, "--pillar-1", true)}</td>
+          <td>${statusBadgeHtml(c.status)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderTab2() {
+      renderTab2Snapshot();
+      renderTab2Charts();
+      renderBreadthTable();
+      renderP1Components();
+    }
+
+    /* ==================================================================
+       8. TAB 3 — DONGHAK ANTS (RETAIL FLOWS) & MACRO SURVEYS
+       ================================================================== */
+    function setT3Range(r) { STATE.t3Range = r; renderTab3Charts(); }
+    function toggleT3Series(id) {
+      if (STATE.t3Hidden.has(id)) STATE.t3Hidden.delete(id);
+      else if (STATE.t3Hidden.size < T3_LEV_SERIES.length - 1) STATE.t3Hidden.add(id);
+      renderTab3Charts();
+    }
+
+    function renderDivergingFlowSvg(containerId, flowObj) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const items = [
+        { label: "Retail (Ants)", val: flowObj.personal_bn_krw, color: cssVar("--flow-retail") },
+        { label: "Foreign", val: flowObj.foreign_bn_krw, color: cssVar("--flow-foreign") },
+        { label: "Institutional", val: flowObj.institutional_bn_krw, color: cssVar("--flow-inst") }
+      ];
+      const W = getContainerWidth(container, 520, 290);
+      const H = 132;
+      const padL = 104, padR = 94, padT = 14, rowH = 36;
+      const plotW = Math.max(80, W - padL - padR);
+      const maxAbs = Math.max(100, ...items.map(i => Math.abs(isNum(i.val) ? i.val : 0))) * 1.12;
+      const zeroX = padL + plotW / 2;
+      const xScale = v => zeroX + (v / maxAbs) * (plotW / 2);
+
+      const cZero = cssVar("--zero-line");
+      const cFg = cssVar("--foreground");
+      const cSucc = cssVar("--success");
+      const cErr = cssVar("--error");
+
+      const rowsSvg = items.map((it, idx) => {
+        const y = padT + idx * rowH;
+        const v = isNum(it.val) ? it.val : 0;
+        const vx = xScale(v);
+        const bx = Math.min(zeroX, vx);
+        const bw = Math.max(2, Math.abs(vx - zeroX));
+        const signColor = v >= 0 ? cSucc : cErr;
+        return `
+          <rect x="6" y="${y + 7}" width="10" height="10" rx="2" fill="${it.color}"/>
+          <text x="22" y="${y + 16}" fill="${cFg}" style="font-weight:600;">${escapeHtml(it.label)}</text>
+          <rect x="${bx.toFixed(1)}" y="${y + 3}" width="${bw.toFixed(1)}" height="18" rx="3" fill="${signColor}" opacity="0.82"/>
+          <text x="${W - 6}" y="${y + 16}" fill="${signColor}" text-anchor="end" class="font-mono-num" style="font-weight:700;">${isNum(it.val) ? fmtNum(it.val, 1, true) : "—"}</text>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">
+          <line x1="${zeroX.toFixed(1)}" y1="6" x2="${zeroX.toFixed(1)}" y2="${H - 12}" stroke="${cZero}" stroke-width="1.5"/>
+          ${rowsSvg}
+        </svg>
+      `;
+    }
+
+    function renderFlowCards(elId, flowObj) {
+      const items = [
+        { label: "Retail", val: flowObj.personal_bn_krw, css: "--flow-retail" },
+        { label: "Foreign", val: flowObj.foreign_bn_krw, css: "--flow-foreign" },
+        { label: "Inst.", val: flowObj.institutional_bn_krw, css: "--flow-inst" }
+      ];
+      document.getElementById(elId).innerHTML = items.map(it => {
+        const tag = !isNum(it.val) ? "—" : it.val >= 0 ? "Net Buy" : "Net Sell";
+        return `
+          <div class="surface-card p-2.5 text-center">
+            <div class="flex items-center justify-center gap-1 text-xs font-semibold text-muted">
+              <span class="swatch-sq" style="background-color: var(${it.css});"></span><span>${it.label}</span>
+            </div>
+            <div class="font-mono-num text-sm font-bold mt-1" style="color:${deltaColor(it.val)}">${isNum(it.val) ? fmtNum(it.val, 1, true) : "—"}</div>
+            <div class="text-xs font-semibold mt-0.5" style="color:${deltaColor(it.val)}">${tag}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderLiveKrxFlows() {
+      const flows = (PAYLOAD.latest && PAYLOAD.latest.krx_live_flows) || {};
+      const kospi = flows.kospi || {};
+      const kosdaq = flows.kosdaq || {};
+      document.getElementById("t3-flow-date").textContent = `Session: ${flows.bizdate || "—"}`;
+
+      // Retail vs Foreign Divergence Badge
+      const ret = kospi.personal_bn_krw;
+      const frn = kospi.foreign_bn_krw;
+      const divEl = document.getElementById("t3-flow-div");
+      if (isNum(ret) && isNum(frn)) {
+        const spread = ret - frn;
+        if (ret > 0 && frn < 0) {
+          divEl.className = "badge-tone tone-caution font-mono-num";
+          divEl.textContent = `◆ Donghak Ant Dip-Buying vs Foreign Selling (${fmtNum(spread, 0, true)} bn gap)`;
+        } else if (ret < 0 && frn > 0) {
+          divEl.className = "badge-tone tone-bullish font-mono-num";
+          divEl.textContent = `▲ Foreign Accumulation vs Retail Profit-Taking (${fmtNum(frn - ret, 0, true)} bn)`;
+        } else {
+          divEl.className = "badge-tone tone-neutral font-mono-num";
+          divEl.textContent = `● Aligned Retail & Foreign Flows`;
+        }
+      } else {
+        divEl.textContent = "—";
+      }
+
+      renderDivergingFlowSvg("t3-kospi-flow-svg", kospi);
+      renderFlowCards("t3-kospi-flow-cards", kospi);
+      renderDivergingFlowSvg("t3-kosdaq-flow-svg", kosdaq);
+      renderFlowCards("t3-kosdaq-flow-cards", kosdaq);
+
+      // Multi-day flow history (if >= 2 sessions)
+      const hist = flows.history || [];
+      const wrap = document.getElementById("t3-flow-history-wrap");
+      if (hist.length >= 2) {
+        const W = getContainerWidth(wrap, 1080, 320);
+        const H = 180, padL = 58, padR = 16, padT = 18, padB = 28;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const slice = hist.slice(-30);
+        const vals = [];
+        slice.forEach(h => {
+          const k = h.kospi || {};
+          [k.personal_bn_krw, k.foreign_bn_krw, k.institutional_bn_krw].forEach(v => { if (isNum(v)) vals.push(v); });
+        });
+        const maxAbs = Math.max(100, ...vals.map(Math.abs)) * 1.1;
+        const yT = niceTicks(-maxAbs, maxAbs, 4);
+        const yScale = v => padT + (1 - (v - yT.lo) / Math.max(yT.hi - yT.lo, 1e-6)) * plotH;
+        const zeroY = yScale(0);
+        const grpW = plotW / slice.length;
+        const bw = Math.max(3, Math.min(14, grpW * 0.25));
+        const cRet = cssVar("--flow-retail"), cFrn = cssVar("--flow-foreign"), cInst = cssVar("--flow-inst");
+        const cZero = cssVar("--zero-line"), cBorder = cssVar("--card-border"), cMuted = cssVar("--muted-foreground");
+
+        let bars = "";
+        slice.forEach((h, i) => {
+          const cx = padL + (i + 0.5) * grpW;
+          const k = h.kospi || {};
+          [[k.personal_bn_krw, cRet, -1], [k.foreign_bn_krw, cFrn, 0], [k.institutional_bn_krw, cInst, 1]].forEach(([v, col, off]) => {
+            if (!isNum(v)) return;
+            const y = yScale(v);
+            bars += `<rect x="${(cx + off * (bw + 1) - bw / 2).toFixed(1)}" y="${Math.min(y, zeroY).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y - zeroY)).toFixed(1)}" fill="${col}" opacity="0.85"/>`;
+          });
+        });
+        const grid = yT.ticks.map(t => {
+          const y = yScale(t);
+          const isZ = Math.abs(t) < 1e-6;
+          return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isZ ? cZero : cBorder}" stroke-width="${isZ ? 1.5 : 1}" ${isZ ? "" : 'stroke-dasharray="3 3"'}/>
+                  <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${Math.round(t).toLocaleString()}</text>`;
+        }).join("");
+        wrap.innerHTML = `<div class="pt-2 border-t border-hairline">
+          <div class="text-xs font-bold uppercase tracking-wider text-muted mb-2">Persisted Daily KOSPI Net Flows (${slice.length} Sessions)</div>
+          <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">${grid}${bars}</svg>
+        </div>`;
+      } else {
+        wrap.innerHTML = `<div class="text-xs text-muted pt-1">Multi-day KRX flow history accumulates automatically in <span class="font-mono-num">data/state/krx_investor_flows.json</span> across daily runs (${hist.length} session persisted).</div>`;
+      }
+    }
+
+    function renderExportsBarChart(dates, expArr) {
+      const container = document.getElementById("t3-exp-chart");
+      if (!container) return;
+      const n = dates.length;
+      if (!n) return;
+      const W = getContainerWidth(container, 620, 320);
+      const H = 260, padL = 52, padR = 18, padT = 16, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const vals = expArr.filter(isNum);
+      const minV = vals.length ? Math.min(0, ...vals) : -20;
+      const maxV = vals.length ? Math.max(0, ...vals) : 30;
+      const yT = niceTicks(minV * 1.08, maxV * 1.08, 5);
+      const xScale = i => padL + (i / Math.max(1, n - 1)) * plotW;
+      const yScale = v => padT + (1 - (v - yT.lo) / Math.max(yT.hi - yT.lo, 1e-6)) * plotH;
+      const zeroY = yScale(0);
+
+      const cBorder = cssVar("--card-border"), cMuted = cssVar("--muted-foreground"), cZero = cssVar("--zero-line");
+      const cSucc = cssVar("--success"), cErr = cssVar("--error"), cCard = cssVar("--card"), cKmsi = cssVar("--kmsi-main");
+
+      const grid = yT.ticks.map(t => {
+        const y = yScale(t);
+        const isZ = Math.abs(t) < 1e-6;
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isZ ? cZero : cBorder}" stroke-width="${isZ ? 1.5 : 1}" ${isZ ? "" : 'stroke-dasharray="3 3"'}/>
+                <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${fmtPct(t, 0, t !== 0)}</text>`;
+      }).join("");
+
+      const stride = Math.max(1, Math.floor(n / 200));
+      const bw = Math.max(1.5, Math.min(6, (plotW / Math.ceil(n / stride)) * 0.78));
+      let bars = "";
+      for (let i = 0; i < n; i += stride) {
+        const v = expArr[i];
+        if (!isNum(v)) continue;
+        const y = yScale(v);
+        bars += `<rect x="${(xScale(i) - bw / 2).toFixed(1)}" y="${Math.min(y, zeroY).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y - zeroY)).toFixed(1)}" fill="${v >= 0 ? cSucc : cErr}" opacity="0.62"/>`;
+      }
+      const linePts = expArr.map((v, i) => isNum(v) ? [xScale(i), yScale(v)] : null);
+      const dTicks = buildDateTicks(dates, W < 520 ? 4 : 6);
+      const xAxis = dTicks.map(t => `<text x="${xScale(t.idx).toFixed(1)}" y="${H - 6}" fill="${cMuted}" text-anchor="middle" class="font-mono-num">${escapeHtml(t.label)}</text>`).join("");
+
+      container.innerHTML = `
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">
+          ${grid}
+          ${bars}
+          <path d="${buildPath(linePts)}" fill="none" stroke="${cKmsi}" stroke-width="1.6" stroke-linejoin="round"/>
+          ${xAxis}
+          <line id="t3exp-xh" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${cMuted}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+          <circle id="t3exp-dt" cx="0" cy="0" r="4" fill="${cKmsi}" stroke="${cCard}" stroke-width="1.5" visibility="hidden"/>
+          <rect id="t3exp-ov" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;"/>
+        </svg>
+      `;
+      const ov = document.getElementById("t3exp-ov");
+      const xh = document.getElementById("t3exp-xh");
+      const dt = document.getElementById("t3exp-dt");
+      ov.addEventListener("mousemove", ev => {
+        const rect = ov.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+        const idx = Math.round((relX / Math.max(1, rect.width)) * (n - 1));
+        const cx = xScale(idx), v = expArr[idx];
+        xh.setAttribute("x1", cx.toFixed(1)); xh.setAttribute("x2", cx.toFixed(1)); xh.setAttribute("visibility", "visible");
+        if (isNum(v)) {
+          dt.setAttribute("cx", cx.toFixed(1)); dt.setAttribute("cy", yScale(v).toFixed(1)); dt.setAttribute("visibility", "visible");
+        } else dt.setAttribute("visibility", "hidden");
+        showTooltip(ev, `
+          <div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline">${escapeHtml(dates[idx])}</div>
+          <div class="flex items-center justify-between gap-4">
+            <span>Korea Exports YoY</span>
+            <strong class="font-mono-num" style="color:${deltaColor(v)}">${fmtPct(v, 1, true)}</strong>
+          </div>
+          <div class="text-xs text-muted mt-1">Reflects +35d causal publication lag</div>
+        `);
+      });
+      ov.addEventListener("mouseleave", () => {
+        xh.setAttribute("visibility", "hidden");
+        dt.setAttribute("visibility", "hidden");
+        hideTooltip();
+      });
+    }
+
+    function renderTab3Charts() {
+      renderRangeBar("t3-range-bar", STATE.t3Range, "setT3Range");
+      const ts = PAYLOAD.timeseries || {};
+      const allDates = ts.dates || [];
+      const { start, end } = getSliceIndices(allDates, STATE.t3Range);
+      const dates = allDates.slice(start, end + 1);
+
+      document.getElementById("t3-lev-legend").innerHTML = T3_LEV_SERIES.map(s => `
+        <button type="button" class="legend-item ${STATE.t3Hidden.has(s.id) ? "dimmed" : ""}" onclick="toggleT3Series('${s.id}')">
+          <span class="swatch-sq" style="background-color: var(${s.css});"></span>
+          <span>${escapeHtml(s.label)}</span>
+        </button>
+      `).join("");
+
+      const levSeries = T3_LEV_SERIES.filter(s => !STATE.t3Hidden.has(s.id)).map(s => ({
+        ...s,
+        data: (ts[s.id] || []).slice(start, end + 1)
+      }));
+
+      renderMultiLineChart({
+        containerId: "t3-lev-chart",
+        dates,
+        series: levSeries,
+        anchorY: 0,
+        height: 290,
+        yDec: 1,
+        ySigned: true,
+        tipFmt: v => fmtSigma(v, 2)
+      });
+
+      // BOK CCSI & BSI Survey Chart
+      const snap = (PAYLOAD.latest && PAYLOAD.latest.market_snapshot) || {};
+      document.getElementById("t3-bok-legend").innerHTML = `
+        <span class="inline-flex items-center gap-1.5 font-semibold"><span class="swatch-sq" style="background-color: var(--kmsi-main);"></span>BOK CCSI (${fmtNum(snap.ccsi_latest, 1)})</span>
+        <span class="inline-flex items-center gap-1.5 font-semibold"><span class="swatch-sq" style="background-color: var(--pillar-3);"></span>BOK BSI (${fmtNum(snap.bsi_latest, 1)})</span>
+      `;
+      renderMultiLineChart({
+        containerId: "t3-bok-chart",
+        dates,
+        series: [
+          { label: "BOK Consumer (CCSI)", css: "--kmsi-main", width: 2.2, data: (ts.bok_ccsi || []).slice(start, end + 1) },
+          { label: "BOK Business (BSI)", css: "--pillar-3", width: 2.0, data: (ts.bok_bsi || []).slice(start, end + 1) }
+        ],
+        anchorY: 100,
+        height: 260,
+        yDec: 0,
+        tipFmt: v => fmtNum(v, 2)
+      });
+
+      // Korea Exports YoY
+      const expEl = document.getElementById("t3-exp-latest");
+      const expLatest = snap.exports_yoy_pct;
+      expEl.className = `badge-tone font-mono-num ${isNum(expLatest) ? (expLatest >= 0 ? "tone-bullish" : "tone-bearish") : "tone-neutral"}`;
+      expEl.textContent = `Latest: ${fmtPct(expLatest, 1, true)}`;
+      renderExportsBarChart(dates, (ts.exports_yoy || []).slice(start, end + 1));
+    }
+
+    function renderTab3() {
+      renderLiveKrxFlows();
+      renderTab3Charts();
+    }
+
+    /* ==================================================================
+       9. TAB 4 — SEARCH ATTENTION & BILINGUAL NEWS PULSE
+       ================================================================== */
+    function setT4Range(r) { STATE.t4Range = r; renderTab4WikiChart(); }
+    function toggleT4Series(id) {
+      if (STATE.t4Hidden.has(id)) STATE.t4Hidden.delete(id);
+      else if (STATE.t4Hidden.size < T4_WIKI_SERIES.length - 1) STATE.t4Hidden.add(id);
+      renderTab4WikiChart();
+    }
+    function setNewsLang(l) { STATE.newsLang = l; renderNewsFeed(); }
+    function setNewsTone(t) { STATE.newsTone = t; renderNewsFeed(); }
+    function onNewsSearchInput(q) { STATE.newsQuery = q || ""; renderNewsFeed(); }
+    function toggleNewsKeyword(term) {
+      STATE.newsKeyword = STATE.newsKeyword === term ? "" : term;
+      renderNewsPulseSummary();
+      renderNewsFeed();
+    }
+    function clearNewsKeyword() {
+      STATE.newsKeyword = "";
+      renderNewsPulseSummary();
+      renderNewsFeed();
+    }
+
+    function renderNewsPulseSummary() {
+      const np = PAYLOAD.news_pulse || {};
+      document.getElementById("t4-news-asof").textContent = np.as_of_hkt || "—";
+      document.getElementById("t4-news-idx").textContent = fmtNum(np.sentiment_index_100, 1);
+      document.getElementById("t4-news-counts").textContent =
+        `${np.headline_count ?? 0} headlines · KR ${np.kr_count ?? 0} / EN ${np.en_count ?? 0} · Score ${fmtNum(np.sentiment_score, 2, true)}`;
+
+      const badge = document.getElementById("t4-news-badge");
+      badge.className = `badge-tone ${toneClass(np.sentiment_tone)}`;
+      badge.textContent = `${toneGlyph(np.sentiment_tone)} ${np.sentiment_label || "—"}`;
+
+      const bull = isNum(np.bullish_pct) ? np.bullish_pct : 0;
+      const neut = isNum(np.neutral_pct) ? np.neutral_pct : 0;
+      const bear = isNum(np.bearish_pct) ? np.bearish_pct : 0;
+      document.getElementById("t4-pct-bull").textContent = `▲ Bullish ${fmtPct(bull, 1)}`;
+      document.getElementById("t4-pct-neut").textContent = `● Neutral ${fmtPct(neut, 1)}`;
+      document.getElementById("t4-pct-bear").textContent = `▼ Bearish ${fmtPct(bear, 1)}`;
+      document.getElementById("t4-dist-bar").innerHTML = `
+        <div style="width:${bull}%; background-color: var(--success);" title="Bullish ${fmtPct(bull, 1)}"></div>
+        <div style="width:${neut}%; background-color: var(--muted-foreground); opacity:0.45;" title="Neutral ${fmtPct(neut, 1)}"></div>
+        <div style="width:${bear}%; background-color: var(--error);" title="Bearish ${fmtPct(bear, 1)}"></div>
+      `;
+
+      const clrBtn = document.getElementById("t4-kw-clear");
+      clrBtn.classList.toggle("hidden", !STATE.newsKeyword);
+
+      const kws = np.top_keywords || [];
+      document.getElementById("t4-keywords").innerHTML = kws.map(k => {
+        const active = STATE.newsKeyword === k.term;
+        return `<button type="button" class="ctrl-btn ${active ? "active" : ""}" style="padding:3px 9px;" onclick="toggleNewsKeyword('${escapeHtml(k.term).replace(/'/g, "\\'")}')">
+          <span>${escapeHtml(k.term)}</span>
+          <span class="font-mono-num opacity-75">(${k.count})</span>
+        </button>`;
+      }).join("");
+    }
+
+    function renderTab4WikiChart() {
+      renderRangeBar("t4-range-bar", STATE.t4Range, "setT4Range");
+      const ts = PAYLOAD.timeseries || {};
+      const allDates = ts.dates || [];
+      const { start, end } = getSliceIndices(allDates, STATE.t4Range);
+      const dates = allDates.slice(start, end + 1);
+
+      document.getElementById("t4-wiki-legend").innerHTML = T4_WIKI_SERIES.map(s => `
+        <button type="button" class="legend-item ${STATE.t4Hidden.has(s.id) ? "dimmed" : ""}" onclick="toggleT4Series('${s.id}')">
+          <span class="swatch-sq" style="background-color: var(${s.css});"></span>
+          <span>${escapeHtml(s.label)}</span>
+        </button>
+      `).join("");
+
+      const wikiSeries = T4_WIKI_SERIES.filter(s => !STATE.t4Hidden.has(s.id)).map(s => ({
+        ...s,
+        data: (ts[s.id] || []).slice(start, end + 1)
+      }));
+
+      renderMultiLineChart({
+        containerId: "t4-wiki-chart",
+        dates,
+        series: wikiSeries,
+        anchorY: 0,
+        height: 265,
+        yDec: 1,
+        ySigned: true,
+        tipFmt: v => fmtSigma(v, 2)
+      });
+    }
+
+    function renderNewsFeed() {
+      const langs = [
+        { id: "all", label: "All" },
+        { id: "ko", label: "KR 한국어" },
+        { id: "en", label: "EN English" }
+      ];
+      document.getElementById("t4-lang-filter").innerHTML = langs.map(l =>
+        `<button type="button" class="pill-btn ${STATE.newsLang === l.id ? "active" : ""}" onclick="setNewsLang('${l.id}')">${l.label}</button>`
+      ).join("");
+
+      const tones = [
+        { id: "all", label: "All Tones" },
+        { id: "bullish", label: "▲ Bullish" },
+        { id: "neutral", label: "● Neutral" },
+        { id: "bearish", label: "▼ Bearish" }
+      ];
+      document.getElementById("t4-tone-filter").innerHTML = tones.map(t =>
+        `<button type="button" class="pill-btn ${STATE.newsTone === t.id ? "active" : ""}" onclick="setNewsTone('${t.id}')">${t.label}</button>`
+      ).join("");
+
+      const allH = (PAYLOAD.news_pulse && PAYLOAD.news_pulse.headlines) || [];
+      const q = STATE.newsQuery.trim().toLowerCase();
+      const kwTokens = STATE.newsKeyword
+        ? STATE.newsKeyword.toLowerCase().split(/[\/,&]+/).map(s => s.trim()).filter(Boolean)
+        : [];
+
+      const filtered = allH.filter(h => {
+        if (STATE.newsLang !== "all" && h.lang !== STATE.newsLang) return false;
+        if (STATE.newsTone !== "all" && h.tone !== STATE.newsTone) return false;
+        const hay = `${h.title || ""} ${h.source || ""} ${(h.matched_terms || []).join(" ")}`.toLowerCase();
+        if (q && !hay.includes(q)) return false;
+        if (kwTokens.length && !kwTokens.some(tok => hay.includes(tok))) return false;
+        return true;
+      });
+
+      document.getElementById("t4-feed-count").textContent =
+        `Showing ${filtered.length} of ${allH.length} live headlines` + (STATE.newsKeyword ? ` · Theme: "${STATE.newsKeyword}"` : "");
+
+      const listEl = document.getElementById("t4-headlines-list");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="py-8 text-center text-muted">No headlines match the active filter. Try clearing search or theme filters.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(h => {
+        const langBadge = h.lang === "ko"
+          ? `<span class="font-mono-num text-xs font-bold px-2 py-0.5 rounded" style="background-color: color-mix(in srgb, var(--pillar-2) 16%, transparent); color: var(--foreground); border: 1px solid color-mix(in srgb, var(--pillar-2) 45%, transparent);">KR</span>`
+          : `<span class="font-mono-num text-xs font-bold px-2 py-0.5 rounded" style="background-color: color-mix(in srgb, var(--pillar-1) 14%, transparent); color: var(--foreground); border: 1px solid color-mix(in srgb, var(--pillar-1) 40%, transparent);">EN</span>`;
+
+        const terms = (h.matched_terms || []).map(tm =>
+          `<span class="text-xs px-2 py-0.5 rounded surface-subtle text-muted">${escapeHtml(tm)}</span>`
+        ).join("");
+
+        return `<article class="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+          <div class="min-w-0 space-y-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              ${langBadge}
+              <span class="badge-tone font-mono-num ${toneClass(h.tone)}">${toneGlyph(h.tone)} ${fmtNum(h.score, 2, true)}</span>
+              <span class="text-xs font-semibold text-muted">${escapeHtml(h.source || "RSS")}</span>
+              <span class="text-xs font-mono-num text-muted">· ${escapeHtml(h.published || "—")}</span>
+            </div>
+            <div>
+              <a href="${escapeHtml(h.url || "#")}" target="_blank" rel="noopener noreferrer" class="link-ext text-sm font-semibold leading-snug block">
+                ${escapeHtml(h.title || "Untitled headline")}
+              </a>
+            </div>
+            ${terms ? `<div class="flex items-center gap-1.5 flex-wrap pt-0.5">${terms}</div>` : ""}
+          </div>
+        </article>`;
+      }).join("");
+    }
+
+    function renderTab4() {
+      renderNewsPulseSummary();
+      renderTab4WikiChart();
+      renderNewsFeed();
+    }
+
+    /* ==================================================================
+       10. TAB 5 — CONTRARIAN REGIMES, BACKTEST & DATA AUDIT
+       ================================================================== */
+    function setT5Asset(a) { STATE.t5Asset = a; renderRegimeStudy(); }
+    function setT5Horizon(h) { STATE.t5Horizon = h; renderRegimeStudy(); }
+    function setCompFilter(f) { STATE.compFilter = f; renderComponentsMatrix(); }
+    function sortComponents(col) {
+      if (STATE.compSort.col === col) {
+        STATE.compSort.dir = STATE.compSort.dir === "asc" ? "desc" : "asc";
+      } else {
+        STATE.compSort = { col, dir: col === "name" || col === "pillar_label" || col === "status" ? "asc" : "desc" };
+      }
+      renderComponentsMatrix();
+    }
+
+    function currentRegimeBucketIndex() {
+      const score = PAYLOAD.latest && PAYLOAD.latest.kmsi_score;
+      if (!isNum(score)) return -1;
+      if (score <= -1.5) return 0;
+      if (score < -0.75) return 1;
+      if (score < 0.75) return 2;
+      if (score < 1.5) return 3;
+      return 4;
+    }
+
+    function heatmapTint(v, scale = 10) {
+      if (!isNum(v)) return "";
+      const mag = Math.min(0.24, (Math.abs(v) / scale) * 0.22);
+      const tok = v >= 0 ? "var(--success)" : "var(--error)";
+      return `background-color: color-mix(in srgb, ${tok} ${Math.round(mag * 100)}%, transparent);`;
+    }
+
+    function renderRegimeStudy() {
+      const rs = PAYLOAD.regime_study || {};
+      const assets = Object.keys(rs.assets || {});
+      if (!assets.includes(STATE.t5Asset) && assets.length) STATE.t5Asset = assets[0];
+      const horizons = ["1M", "3M", "6M"];
+
+      document.getElementById("t5-asset-pills").innerHTML = assets.map(a =>
+        `<button type="button" class="pill-btn ${STATE.t5Asset === a ? "active" : ""}" onclick="setT5Asset('${a}')">${escapeHtml(a)}</button>`
+      ).join("");
+      document.getElementById("t5-horizon-pills").innerHTML = horizons.map(h =>
+        `<button type="button" class="pill-btn font-mono-num ${STATE.t5Horizon === h ? "active" : ""}" onclick="setT5Horizon('${h}')">${h}</button>`
+      ).join("");
+
+      const assetData = (rs.assets || {})[STATE.t5Asset] || {};
+      const curIdx = currentRegimeBucketIndex();
+      const buckets = rs.buckets || [];
+
+      // Diverging Horizontal Bar SVG for selected asset + horizon
+      const rowsChart = assetData[STATE.t5Horizon] || [];
+      document.getElementById("t5-reg-chart-title").textContent =
+        `${STATE.t5Asset} — ${STATE.t5Horizon} Mean Forward Return by Regime`;
+
+      const chartEl = document.getElementById("t5-regime-bar-chart");
+      const W = getContainerWidth(chartEl, 460, 290);
+      const H = 250, padL = 136, padR = 64, padT = 16, rowH = 44;
+      const plotW = Math.max(80, W - padL - padR);
+      const vals = rowsChart.map(r => r.mean_ret_pct).filter(isNum);
+      const maxAbs = Math.max(3, ...vals.map(Math.abs)) * 1.15;
+      const minV = Math.min(0, ...vals), maxV = Math.max(0, ...vals);
+      const lo = Math.min(-maxAbs * 0.25, minV * 1.15);
+      const hi = Math.max(maxAbs * 0.25, maxV * 1.15);
+      const xScale = v => padL + ((v - lo) / Math.max(hi - lo, 1e-6)) * plotW;
+      const zeroX = xScale(0);
+
+      const cFg = cssVar("--foreground"), cMuted = cssVar("--muted-foreground");
+      const cZero = cssVar("--zero-line"), cSucc = cssVar("--success"), cErr = cssVar("--error"), cPrimary = cssVar("--primary");
+
+      const barsSvg = rowsChart.map((r, i) => {
+        const y = padT + i * rowH;
+        const v = isNum(r.mean_ret_pct) ? r.mean_ret_pct : 0;
+        const vx = xScale(v);
+        const bx = Math.min(zeroX, vx);
+        const bw = Math.max(2, Math.abs(vx - zeroX));
+        const isCur = i === curIdx;
+        const shortName = (r.bucket || "").split("(")[0].trim();
+        return `
+          ${isCur ? `<rect x="2" y="${y - 2}" width="${W - 4}" height="${rowH - 6}" rx="5" fill="none" stroke="${cPrimary}" stroke-width="1.8"/>` : ""}
+          <text x="10" y="${y + 15}" fill="${cFg}" style="font-weight:${isCur ? 700 : 600};">${escapeHtml(shortName)}</text>
+          <text x="10" y="${y + 30}" fill="${cMuted}" class="font-mono-num">n=${r.count ?? 0} · Hit ${fmtPct(r.hit_rate_pct, 0)}</text>
+          <rect x="${bx.toFixed(1)}" y="${y + 8}" width="${bw.toFixed(1)}" height="18" rx="3" fill="${v >= 0 ? cSucc : cErr}" opacity="0.82"/>
+          <text x="${W - 8}" y="${y + 21}" fill="${v >= 0 ? cSucc : cErr}" text-anchor="end" class="font-mono-num" style="font-weight:700;">${fmtPct(r.mean_ret_pct, 1, true)}</text>
+        `;
+      }).join("");
+
+      chartEl.innerHTML = `
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">
+          <line x1="${zeroX.toFixed(1)}" y1="8" x2="${zeroX.toFixed(1)}" y2="${H - 12}" stroke="${cZero}" stroke-width="1.5"/>
+          ${barsSvg}
+        </svg>
+      `;
+
+      // Full 3-Horizon Heatmap Table
+      const m1 = assetData["1M"] || [];
+      const m3 = assetData["3M"] || [];
+      const m6 = assetData["6M"] || [];
+      document.getElementById("t5-regime-tbody").innerHTML = buckets.map((b, i) => {
+        const r1 = m1[i] || {}, r3 = m3[i] || {}, r6 = m6[i] || {};
+        const isCur = i === curIdx;
+        const cells = (r, scale) => `
+          <td style="border-left:1px solid var(--card-border); ${heatmapTint(r.mean_ret_pct, scale)} color:${deltaColor(r.mean_ret_pct)}; font-weight:700;">${fmtPct(r.mean_ret_pct, 1, true)}</td>
+          <td style="color:${deltaColor(r.median_ret_pct)}">${fmtPct(r.median_ret_pct, 1, true)}</td>
+          <td>${fmtPct(r.hit_rate_pct, 0)}</td>
+          <td style="color:var(--error)">${fmtPct(r.avg_max_dd_pct, 1)}</td>
+        `;
+        return `<tr class="${isCur ? "highlight-row" : ""}">
+          <td class="sticky-col font-sans">
+            <div class="font-bold text-fg">${escapeHtml(b)} ${isCur ? `<span class="badge-tone tone-bullish ml-1" style="padding:1px 6px;">NOW</span>` : ""}</div>
+            <div class="font-mono-num text-xs text-muted">Obs: 1M=${r1.count ?? 0} · 3M=${r3.count ?? 0} · 6M=${r6.count ?? 0}</div>
+          </td>
+          ${cells(r1, 6)}
+          ${cells(r3, 12)}
+          ${cells(r6, 20)}
+        </tr>`;
+      }).join("");
+    }
+
+    function renderBacktestSection() {
+      const bt = PAYLOAD.backtest || {};
+      const dates = bt.dates || [];
+      const n = dates.length;
+
+      document.getElementById("t5-bt-legend").innerHTML = `
+        <span class="inline-flex items-center gap-1.5 font-semibold"><span class="swatch-sq" style="background-color: var(--kmsi-main);"></span>Tactical KMSI Overlay (5 bps TC)</span>
+        <span class="inline-flex items-center gap-1.5 font-semibold"><span style="display:inline-block;width:14px;height:0;border-top:2px dashed var(--series-kospi);"></span>KOSPI Buy &amp; Hold</span>
+        <span class="inline-flex items-center gap-1.5 font-semibold"><span class="swatch-sq" style="background-color: var(--pillar-3);"></span>Exposure Weight (0.40x–1.25x)</span>
+      `;
+
+      const container = document.getElementById("t5-backtest-chart");
+      if (!n) {
+        container.innerHTML = `<div class="p-6 text-center text-muted">Backtest series unavailable.</div>`;
+        return;
+      }
+      const W = getContainerWidth(container, 1080, 340);
+      const padL = 58, padR = 24, padT = 24, gap = 28, padB = 28;
+      const hEq = 220, hDd = 100, hWt = 84;
+      const topDd = padT + hEq + gap;
+      const topWt = topDd + hDd + gap;
+      const H = topWt + hWt + padB;
+      const plotW = W - padL - padR;
+
+      const sNav = bt.strategy_nav || [], bNav = bt.benchmark_nav || [];
+      const sDd = bt.strategy_dd || [], bDd = bt.benchmark_dd || [];
+      const sWt = bt.strategy_weight || [];
+
+      const navVals = [...sNav, ...bNav].filter(isNum);
+      const eqT = niceTicks(Math.min(...navVals) * 0.96, Math.max(...navVals) * 1.04, 5);
+      const ddVals = [...sDd, ...bDd].filter(isNum);
+      const ddT = niceTicks(Math.min(-10, ...ddVals) * 1.08, 0, 3);
+
+      const xScale = i => padL + (i / Math.max(1, n - 1)) * plotW;
+      const yEq = v => padT + (1 - (v - eqT.lo) / Math.max(eqT.hi - eqT.lo, 1e-6)) * hEq;
+      const yDd = v => topDd + (1 - (v - ddT.lo) / Math.max(ddT.hi - ddT.lo, 1e-6)) * hDd;
+      const yWt = v => topWt + (1 - (v - 0.25) / 1.15) * hWt;
+
+      const cBorder = cssVar("--card-border"), cCtrl = cssVar("--border"), cMuted = cssVar("--muted-foreground");
+      const cKmsi = cssVar("--kmsi-main"), cKospi = cssVar("--series-kospi"), cP3 = cssVar("--pillar-3");
+      const cErr = cssVar("--error"), cCard = cssVar("--card"), cZero = cssVar("--zero-line");
+
+      // Split Date Marker
+      let splitIdx = -1;
+      if (bt.split_date) {
+        for (let i = 0; i < n; i++) { if (dates[i] >= bt.split_date) { splitIdx = i; break; } }
+      }
+      let splitSvg = "";
+      if (splitIdx > 0) {
+        const sx = xScale(splitIdx);
+        splitSvg = `
+          <line x1="${sx.toFixed(1)}" y1="${padT}" x2="${sx.toFixed(1)}" y2="${topWt + hWt}" stroke="${cCtrl}" stroke-width="1.4" stroke-dasharray="4 4"/>
+          <text x="${(sx - 8).toFixed(1)}" y="${padT - 7}" fill="${cMuted}" text-anchor="end" style="font-weight:700;">← 70% In-Sample</text>
+          <text x="${(sx + 8).toFixed(1)}" y="${padT - 7}" fill="${cKmsi}" text-anchor="start" style="font-weight:700;">30% OOS (${escapeHtml(bt.split_date)}) →</text>
+        `;
+      }
+
+      const eqGrid = eqT.ticks.map(t => {
+        const y = yEq(t);
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${cBorder}" stroke-width="1" stroke-dasharray="3 3"/>
+                <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${Math.round(t)}</text>`;
+      }).join("");
+
+      const ddGrid = ddT.ticks.map(t => {
+        const y = yDd(t);
+        const isZ = Math.abs(t) < 1e-6;
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isZ ? cZero : cBorder}" stroke-width="${isZ ? 1.5 : 1}" ${isZ ? "" : 'stroke-dasharray="3 3"'}/>
+                <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${Math.round(t)}%</text>`;
+      }).join("");
+
+      const wtGrid = [0.4, 0.85, 1.25].map(t => {
+        const y = yWt(t);
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${cBorder}" stroke-width="1" stroke-dasharray="3 3"/>
+                <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${t.toFixed(2)}x</text>`;
+      }).join("");
+
+      const sNavD = buildPath(sNav.map((v, i) => isNum(v) ? [xScale(i), yEq(v)] : null));
+      const bNavD = buildPath(bNav.map((v, i) => isNum(v) ? [xScale(i), yEq(v)] : null));
+      const sDdPts = sDd.map((v, i) => isNum(v) ? [xScale(i), yDd(v)] : null);
+      const bDdPts = bDd.map((v, i) => isNum(v) ? [xScale(i), yDd(v)] : null);
+      const sDdD = buildPath(sDdPts);
+      const bDdD = buildPath(bDdPts);
+      const ddZ = yDd(0).toFixed(1);
+      const sDdArea = `${sDdD} L${xScale(n - 1).toFixed(1)},${ddZ} L${xScale(0).toFixed(1)},${ddZ} Z`;
+
+      // Stepped weight path
+      let wtD = "";
+      for (let i = 0; i < n; i++) {
+        if (!isNum(sWt[i])) continue;
+        const x = xScale(i).toFixed(1), y = yWt(sWt[i]).toFixed(1);
+        wtD += (wtD ? `H${x}V${y}` : `M${x},${y}`);
+      }
+      const wtArea = wtD ? `${wtD} L${xScale(n - 1).toFixed(1)},${(topWt + hWt).toFixed(1)} L${xScale(0).toFixed(1)},${(topWt + hWt).toFixed(1)} Z` : "";
+
+      const dTicks = buildDateTicks(dates, W < 600 ? 4 : 8);
+      const xAxis = dTicks.map(t => `<text x="${xScale(t.idx).toFixed(1)}" y="${H - 6}" fill="${cMuted}" text-anchor="middle" class="font-mono-num">${escapeHtml(t.label)}</text>`).join("");
+
+      container.innerHTML = `
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">
+          ${eqGrid}
+          <path d="${bNavD}" fill="none" stroke="${cKospi}" stroke-width="1.7" stroke-dasharray="5 3"/>
+          <path d="${sNavD}" fill="none" stroke="${cKmsi}" stroke-width="2.3" stroke-linejoin="round"/>
+          <text x="${padL}" y="${topDd - 9}" fill="${cMuted}" style="font-weight:700;">Underwater Drawdown (%)</text>
+          ${ddGrid}
+          <path d="${sDdArea}" fill="${cErr}" opacity="0.14"/>
+          <path d="${bDdD}" fill="none" stroke="${cKospi}" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <path d="${sDdD}" fill="none" stroke="${cErr}" stroke-width="1.8"/>
+          <text x="${padL}" y="${topWt - 9}" fill="${cMuted}" style="font-weight:700;">Dynamic Tactical Exposure Weight</text>
+          ${wtGrid}
+          ${wtArea ? `<path d="${wtArea}" fill="${cP3}" opacity="0.2"/>` : ""}
+          <path d="${wtD}" fill="none" stroke="${cP3}" stroke-width="1.8"/>
+          ${splitSvg}
+          ${xAxis}
+          <line id="bt-xh" x1="0" y1="${padT}" x2="0" y2="${topWt + hWt}" stroke="${cMuted}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+          <g id="bt-dots" visibility="hidden"></g>
+          <rect id="bt-ov" x="${padL}" y="${padT}" width="${plotW}" height="${topWt + hWt - padT}" fill="transparent" style="cursor:crosshair;"/>
+        </svg>
+      `;
+
+      const ov = document.getElementById("bt-ov"), xh = document.getElementById("bt-xh"), dg = document.getElementById("bt-dots");
+      ov.addEventListener("mousemove", ev => {
+        const rect = ov.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+        const idx = Math.round((relX / Math.max(1, rect.width)) * (n - 1));
+        const cx = xScale(idx);
+        xh.setAttribute("x1", cx.toFixed(1)); xh.setAttribute("x2", cx.toFixed(1)); xh.setAttribute("visibility", "visible");
+        let dots = "";
+        if (isNum(sNav[idx])) dots += `<circle cx="${cx.toFixed(1)}" cy="${yEq(sNav[idx]).toFixed(1)}" r="4" fill="${cKmsi}" stroke="${cCard}" stroke-width="1.5"/>`;
+        if (isNum(bNav[idx])) dots += `<circle cx="${cx.toFixed(1)}" cy="${yEq(bNav[idx]).toFixed(1)}" r="3.5" fill="${cKospi}" stroke="${cCard}" stroke-width="1.4"/>`;
+        if (isNum(sDd[idx])) dots += `<circle cx="${cx.toFixed(1)}" cy="${yDd(sDd[idx]).toFixed(1)}" r="3.5" fill="${cErr}" stroke="${cCard}" stroke-width="1.4"/>`;
+        if (isNum(sWt[idx])) dots += `<circle cx="${cx.toFixed(1)}" cy="${yWt(sWt[idx]).toFixed(1)}" r="3.5" fill="${cP3}" stroke="${cCard}" stroke-width="1.4"/>`;
+        dg.innerHTML = dots; dg.setAttribute("visibility", "visible");
+        const phase = bt.split_date && dates[idx] >= bt.split_date ? "Out-of-Sample" : "In-Sample";
+        showTooltip(ev, `
+          <div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline flex justify-between gap-3"><span>${escapeHtml(dates[idx])}</span><span class="text-muted">${phase}</span></div>
+          <div class="flex justify-between gap-4 py-0.5"><span>Strategy NAV</span><strong class="font-mono-num">${fmtNum(sNav[idx], 2)}</strong></div>
+          <div class="flex justify-between gap-4 py-0.5"><span>KOSPI B&amp;H NAV</span><strong class="font-mono-num">${fmtNum(bNav[idx], 2)}</strong></div>
+          <div class="flex justify-between gap-4 py-0.5"><span>Strategy DD</span><strong class="font-mono-num" style="color:var(--error)">${fmtPct(sDd[idx], 1)}</strong></div>
+          <div class="flex justify-between gap-4 py-0.5"><span>Exposure Weight</span><strong class="font-mono-num">${fmtNum(sWt[idx], 2)}x</strong></div>
+        `);
+      });
+      ov.addEventListener("mouseleave", () => {
+        xh.setAttribute("visibility", "hidden"); dg.setAttribute("visibility", "hidden"); hideTooltip();
+      });
+
+      // Performance Scorecard Table
+      const m = bt.metrics || {};
+      const blocks = [
+        { key: "full", label: "Full Sample" },
+        { key: "is", label: "70% In-Sample (IS)" },
+        { key: "oos", label: "30% Out-of-Sample (OOS)" }
+      ];
+      let html = "";
+      blocks.forEach(bl => {
+        const st = (m[bl.key] && m[bl.key].strategy) || {};
+        const bm = (m[bl.key] && m[bl.key].benchmark) || {};
+        html += `<tr class="highlight-row">
+          <td class="sticky-col font-sans font-bold">${bl.label}</td>
+          <td style="text-align:left;" class="font-sans font-bold">Tactical KMSI Overlay</td>
+          <td style="color:${deltaColor(st.cagr_pct)}; font-weight:700;">${fmtPct(st.cagr_pct, 2, true)}</td>
+          <td>${fmtPct(st.ann_vol_pct, 2)}</td>
+          <td class="font-bold">${fmtNum(st.sharpe, 2)}</td>
+          <td style="color:var(--error)">${fmtPct(st.max_dd_pct, 2)}</td>
+          <td>${fmtNum(st.calmar, 2)}</td>
+          <td>${fmtNum(st.annual_turnover, 2)}x</td>
+          <td>${fmtNum(st.avg_weight, 2)}x</td>
+          <td style="color:${deltaColor(st.total_ret_pct)}">${fmtPct(st.total_ret_pct, 1, true)}</td>
+        </tr>
+        <tr>
+          <td class="sticky-col font-sans text-muted">${bl.label}</td>
+          <td style="text-align:left;" class="font-sans text-muted">KOSPI Buy &amp; Hold</td>
+          <td>${fmtPct(bm.cagr_pct, 2, true)}</td>
+          <td>${fmtPct(bm.ann_vol_pct, 2)}</td>
+          <td>${fmtNum(bm.sharpe, 2)}</td>
+          <td style="color:var(--error)">${fmtPct(bm.max_dd_pct, 2)}</td>
+          <td>${fmtNum(bm.calmar, 2)}</td>
+          <td>${fmtNum(bm.annual_turnover, 2)}x</td>
+          <td>${fmtNum(bm.avg_weight, 2)}x</td>
+          <td>${fmtPct(bm.total_ret_pct, 1, true)}</td>
+        </tr>`;
+      });
+      document.getElementById("t5-bt-tbody").innerHTML = html;
+    }
+
+    function renderCausalityAndPipeline() {
+      const audit = PAYLOAD.audit || {};
+      const passed = !!audit.causality_passed;
+      const diff = audit.causality_max_diff;
+      const checks = audit.causality_checks || [];
+      const checksHtml = checks.map(ch =>
+        `<span class="font-mono-num text-xs px-2 py-1 rounded surface-card">T−${ch.offset_days}d (${escapeHtml(ch.cutoff_date)}): max Δ = ${Number(ch.max_abs_diff || 0).toExponential(1)} ${ch.passed ? "✓" : "✕"}</span>`
+      ).join("");
+
+      document.getElementById("t5-causality-banner").innerHTML = `
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="badge-tone ${passed ? "tone-bullish" : "tone-bearish"}">${passed ? "✓ ZERO-LOOK-AHEAD PASSED" : "▼ CAUSALITY WARNING"}</span>
+            <span class="text-sm font-bold text-fg">End-Truncation Invariance Verified (max |Δ| = ${isNum(diff) ? diff.toExponential(1) : "0.0e+0"} ≤ 1e-12)</span>
+          </div>
+          <div class="text-xs text-muted">Monthly OECD/FRED macro series shifted by real-world release lags (+30d CCSI/BSI/KTB, +35d Exports) prior to daily forward-fill.</div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">${checksHtml}</div>
+      `;
+
+      // 4-Stage Inline SVG Causal Pipeline Diagram
+      const wrap = document.getElementById("t5-pipeline-svg");
+      const W = getContainerWidth(wrap, 1080, 620);
+      const H = 88;
+      const stages = [
+        { num: "01", title: "16 Public Feeds + Lag", sub: "Yahoo · FRED · Wiki · RSS", color: cssVar("--pillar-1") },
+        { num: "02", title: "Causal 252D Z-Scores", sub: "Min 126d · Clipped ±3.0σ", color: cssVar("--pillar-2") },
+        { num: "03", title: "3-Pillar Composite", sub: "45% P1 · 35% P2 · 20% P3", color: cssVar("--pillar-3") },
+        { num: "04", title: "KMSI & T+1 Overlay", sub: "Score σ · 0–100 · Alerts", color: cssVar("--kmsi-main") }
+      ];
+      const gap = 22;
+      const boxW = (W - gap * 3 - 8) / 4;
+      const cCard = cssVar("--card"), cBorder = cssVar("--card-border"), cFg = cssVar("--foreground"), cMuted = cssVar("--muted-foreground");
+
+      const svgNodes = stages.map((st, idx) => {
+        const x = 4 + idx * (boxW + gap);
+        const arrow = idx < 3
+          ? `<path d="M ${(x + boxW + 4).toFixed(1)} 44 L ${(x + boxW + gap - 4).toFixed(1)} 44 M ${(x + boxW + gap - 9).toFixed(1)} 39 L ${(x + boxW + gap - 4).toFixed(1)} 44 L ${(x + boxW + gap - 9).toFixed(1)} 49" fill="none" stroke="${cMuted}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+          : "";
+        return `
+          <rect x="${x.toFixed(1)}" y="8" width="${boxW.toFixed(1)}" height="72" rx="7" fill="${cCard}" stroke="${cBorder}" stroke-width="1.2"/>
+          <rect x="${x.toFixed(1)}" y="8" width="${boxW.toFixed(1)}" height="4" rx="2" fill="${st.color}"/>
+          <text x="${(x + 12).toFixed(1)}" y="32" fill="${st.color}" class="font-mono-num" style="font-weight:700;">STAGE ${st.num}</text>
+          <text x="${(x + 12).toFixed(1)}" y="51" fill="${cFg}" style="font-weight:700;">${escapeHtml(st.title)}</text>
+          <text x="${(x + 12).toFixed(1)}" y="69" fill="${cMuted}">${escapeHtml(st.sub)}</text>
+          ${arrow}
+        `;
+      }).join("");
+
+      wrap.innerHTML = `<div class="overflow-x-auto"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block min-w-[620px] w-full select-none">${svgNodes}</svg></div>`;
+    }
+
+    function renderComponentsMatrix() {
+      const filters = [
+        { id: "all", label: "All (16)" },
+        { id: "pillar_market_internals", label: "P1 Market Internals" },
+        { id: "pillar_retail_macro", label: "P2 Retail & Macro" },
+        { id: "pillar_search_news", label: "P3 Search & News" }
+      ];
+      document.getElementById("t5-comp-filter").innerHTML = filters.map(f =>
+        `<button type="button" class="pill-btn ${STATE.compFilter === f.id ? "active" : ""}" onclick="setCompFilter('${f.id}')">${f.label}</button>`
+      ).join("");
+
+      let list = [...(PAYLOAD.components || [])];
+      if (STATE.compFilter !== "all") list = list.filter(c => c.pillar === STATE.compFilter);
+
+      const { col, dir } = STATE.compSort;
+      list.sort((a, b) => {
+        const av = a[col], bv = b[col];
+        if (typeof av === "string" || typeof bv === "string") {
+          return dir === "asc" ? String(av || "").localeCompare(String(bv || "")) : String(bv || "").localeCompare(String(av || ""));
+        }
+        const na = isNum(av) ? av : -1e9, nb = isNum(bv) ? bv : -1e9;
+        return dir === "asc" ? na - nb : nb - na;
+      });
+
+      ["name", "pillar_label", "sign", "lag_days", "latest_z", "wow_delta", "percentile_5y", "status", "last_date"].forEach(k => {
+        const el = document.getElementById("csort-" + k);
+        if (el) el.textContent = col === k ? (dir === "asc" ? "▲" : "▼") : "";
+      });
+
+      const pillarColor = p => p === "pillar_market_internals" ? "--pillar-1" : p === "pillar_retail_macro" ? "--pillar-2" : "--pillar-3";
+      document.getElementById("t5-comp-tbody").innerHTML = list.map(c => {
+        const pc = pillarColor(c.pillar);
+        return `<tr>
+          <td class="sticky-col font-semibold text-fg">${escapeHtml(c.name)}</td>
+          <td style="text-align:left;"><span class="swatch-sq mr-1.5 align-middle" style="background-color: var(${pc});"></span>${escapeHtml(c.pillar_label || c.pillar)}</td>
+          <td class="font-mono-num font-bold">${escapeHtml(c.sign)}</td>
+          <td style="text-align:left;" class="text-muted">${escapeHtml(c.source)}</td>
+          <td class="font-mono-num">${c.lag_days ?? 0}</td>
+          <td class="font-mono-num font-bold" style="color:${deltaColor(c.latest_z)}">${fmtSigma(c.latest_z, 2)}</td>
+          <td class="font-mono-num" style="color:${deltaColor(c.wow_delta)}">${fmtNum(c.wow_delta, 2, true)}</td>
+          <td class="font-mono-num">${fmtOrdinal(c.percentile_5y)}</td>
+          <td>${renderSparklineSvg(c.sparkline_63d, pc, true)}</td>
+          <td>${statusBadgeHtml(c.status)}</td>
+          <td class="font-mono-num text-muted">${escapeHtml(c.last_date || "—")}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderAuditSourcesAndAlerts() {
+      const audit = PAYLOAD.audit || {};
+      const sources = audit.sources || [];
+      document.getElementById("t5-sources-tbody").innerHTML = sources.map(s => `
+        <tr>
+          <td class="sticky-col font-semibold text-fg">${escapeHtml(s.name)}</td>
+          <td class="font-mono-num">${s.series_count ?? "—"}</td>
+          <td class="font-mono-num">${s.lag_days ?? 0}</td>
+          <td class="font-mono-num text-muted">${escapeHtml(s.last_date || "—")}</td>
+          <td>${statusBadgeHtml(s.status)}</td>
+        </tr>
+      `).join("");
+
+      const alerts = audit.alert_history || [];
+      document.getElementById("t5-alert-count").textContent = `${alerts.length} recorded`;
+      const wrap = document.getElementById("t5-alerts-wrap");
+      if (!alerts.length) {
+        wrap.innerHTML = `<div class="surface-subtle p-4 text-xs text-muted">No event-driven alert dispatches recorded in state log yet. Triggers fire on ±1.50σ breaches, regime transitions, |Momentum| ≥ 1.75σ, or |P1 − P2| ≥ 2.0σ.</div>`;
+        return;
+      }
+      wrap.innerHTML = `<table class="quant-table">
+        <thead>
+          <tr>
+            <th class="sticky-col">Date / Time</th>
+            <th style="text-align:left;">Trigger</th>
+            <th>KMSI</th>
+            <th style="text-align:left;">Regime</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${alerts.slice().reverse().slice(0, 20).map(a => `
+            <tr>
+              <td class="sticky-col font-mono-num">${escapeHtml(a.timestamp_hkt || a.as_of_date || a.date || "—")}</td>
+              <td style="text-align:left;">${escapeHtml(a.reason || a.trigger || a.summary || "Alert")}</td>
+              <td class="font-mono-num font-bold">${fmtSigma(a.kmsi_score, 2)}</td>
+              <td style="text-align:left;">${escapeHtml(a.regime_label || "—")}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>`;
+    }
+
+    function renderTab5() {
+      renderRegimeStudy();
+      renderBacktestSection();
+      renderCausalityAndPipeline();
+      renderComponentsMatrix();
+      renderAuditSourcesAndAlerts();
+    }
+
+    /* ==================================================================
+       11. BOOTSTRAP, RESIZE & LIVE THEME REPAINT HOOKS
+       ================================================================== */
+    initSeoulTheme();
+    renderMasthead();
+    renderActiveTab();
+
+    window.addEventListener("seoul-theme-change", () => {
+      renderActiveTab();
+    });
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderActiveTab(), 120);
+    });
+  </script>
+</body>
+</html>

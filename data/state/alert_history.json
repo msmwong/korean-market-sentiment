@@ -1,0 +1,16 @@
+[
+  {
+    "timestamp_hkt": "2026-12-15 11:49 HKT",
+    "as_of_date": "2026-12-15",
+    "email_type": "weekly",
+    "severity": "INFO",
+    "mode": "dry-run",
+    "status": "DRY_RUN_SAVED",
+    "subject": "[KMSI Weekly] -0.84σ (25.0/100 · Cautious / Risk-Off) — 2026-12-15",
+    "headline": "Korean Market Sentiment sits at -0.84σ (Cautious / Risk-Off)",
+    "trigger_count": 0,
+    "trigger_codes": [],
+    "fingerprint": "8a6699454e1c776d",
+    "preview_file": "/home/antigravity/msmwong/korean-market-sentiment/data/processed/weekly_briefing_preview.html"
+  }
+]

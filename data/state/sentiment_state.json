@@ -1,0 +1,14 @@
+{
+  "as_of_date": "2026-12-15",
+  "updated_at_hkt": "2026-12-15 11:49 HKT",
+  "kmsi_score": -0.843,
+  "kmsi_index": 25.0,
+  "kmsi_momentum": 0.819,
+  "regime_label": "Cautious / Risk-Off",
+  "regime_tone": "caution",
+  "pillars": {
+    "pillar_market_internals": -0.648,
+    "pillar_retail_macro": -0.246,
+    "pillar_search_news": -0.019
+  }
+}
