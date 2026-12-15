@@ -293,8 +293,9 @@ COMPONENT_SPECS: Tuple[ComponentSpec, ...] = (
 )
 
 # Rolling window & standardization constants
-ZSCORE_WINDOW = 252
+ZSCORE_WINDOW = 1260
 ZSCORE_MIN_PERIODS = 126
+MOMENTUM_ZSCORE_WINDOW = 252
 COMPONENT_CLIP = 3.0
 PILLAR_CLIP = 3.0
 KMSI_CLIP = 3.5

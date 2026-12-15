@@ -22,7 +22,7 @@ The **Korean Market Sentiment Index (`KMSI`)** is a strictly causal, daily multi
 
 ## 2. Exact 16-Component Universe & Causality Rules
 
-Every time-series component is oriented so **`+` = Bullish / Risk-On / Euphoric** and **`-` = Bearish / Risk-Off / Fearful**, standardized via a strictly causal **252-trading-day rolling z-score** (`min_periods=126`, `ddof=1`), and clipped to `[-3.0, +3.0]` before pillar aggregation.
+Every time-series component is oriented so **`+` = Bullish / Risk-On / Euphoric** and **`-` = Bearish / Risk-Off / Fearful**, standardized via a strictly causal **1260-trading-day (5-year) rolling z-score** (`min_periods=126`, `ddof=1`), and clipped to `[-3.0, +3.0]` before pillar aggregation so sustained multi-quarter bull markets and monthly macro surveys retain full cycle context.
 
 ### Strict Zero-Look-Ahead Rules (Verified by Ex-Aid to `1e-12`)
 1. **No future information**: Rolling z-scores, EMAs, returns, volatility, and composites at date $t$ use only observations $\le t$.
@@ -38,20 +38,20 @@ Every time-series component is oriented so **`+` = Bullish / Risk-On / Euphoric*
 | # | Component ID | Pillar | Sign | Public Source & Formula |
 |---|---|---|---|---|
 | 1 | `kospi_trend` | P1 | `+` | Yahoo `^KS11`: equal blend of 63D log-return & `(Close / EMA126 - 1)` |
-| 2 | `kosdaq_risk_appetite` | P1 | `+` | Yahoo `^KQ11` / `^KS11`: 63D relative return (domestic growth/risk appetite) |
-| 3 | `semi_bellwether` | P1 | `+` | Yahoo `005930.KS` (Samsung) & `000660.KS` (SK Hynix) equal-weight 63D excess return vs `^KS11` blended 50/50 with `SOXX` 63D return |
+| 2 | `kosdaq_risk_appetite` | P1 | `+` | Yahoo `^KQ11` & `^KS11`: `0.70 * (0.5 * log(KQ/KQ_63) + 0.5 * (KQ/EMA126 - 1)) + 0.30 * log((KQ/KS)/(KQ/KS)_63)` (absolute + relative blend) |
+| 3 | `semi_bellwether` | P1 | `+` | Yahoo `005930.KS` (Samsung), `000660.KS` (SK Hynix) & `SOXX`: `0.65 * (0.5 * log(Samsung/Samsung_63) + 0.5 * log(SKHynix/SKHynix_63)) + 0.35 * log(SOXX/SOXX_63)` |
 | 4 | `krx_breadth` | P1 | `+` | 10 liquid KRX leaders (`005930.KS`, `000660.KS`, `035420.KS`, `035720.KS`, `005380.KS`, `000270.KS`, `105560.KS`, `055550.KS`, `207940.KS`, `068270.KS`): fraction above 50D SMA blended with cross-sectional median 21D return |
-| 5 | `kr_vol_regime` | P1 | `-` (inverted) | `-1 *` equal blend of 20D annualized realized vol of `^KS11`, 20D realized vol of `^KQ11`, and `^VIX` level |
+| 5 | `kr_vol_regime` | P1 | `-` (inverted) | `-1 *` equal 1260D causal z-score blend of 20D annualized **downside semi-volatility** of `^KS11`, 20D downside semi-volatility of `^KQ11`, and `^VIX` level |
 | 6 | `usdkrw_fx_risk` | P1 | `-` (inverted) | `-1 *` 63D log-change in `KRW=X` (KRW appreciation = positive sentiment) |
 | 7 | `ktb_em_risk` | P1 | `+` | Equal blend of `EWY`/`EEM` 63D relative return, inverted FRED `BAMLEMCBPIOAS` (EM Corp OAS), and Korea bond momentum (`148070.KS` 63D return + lagged KTB curve `10Y - 3M` steepness) |
 | 8 | `kodex_lev_inv_ratio` | P2 | `+` | Yahoo `122630.KS` (KODEX Leverage 2X) vs `252670.KS` (KODEX 200 Futures Inverse 2X "곱버스"): `log(20D avg dollar vol 122630 / 20D avg dollar vol 252670)` + 20D signed volume impulse |
 | 9 | `kosdaq_lev_inv_ratio` | P2 | `+` | Yahoo `233740.KS` (KODEX KOSDAQ150 Leverage) vs `251340.KS` (KODEX KOSDAQ150 Inverse): `log(20D avg dollar vol 233740 / 20D avg dollar vol 251340)` |
 | 10 | `ewy_offshore_flow` | P2 | `+` | Yahoo `EWY`: 20D average of signed dollar-volume flow (`sign(ret) * dollar_vol / 63D_avg_dollar_vol`) + 20D `EWY` vs FX-adjusted `^KS11` offshore basis change |
-| 11 | `bok_ccsi_bsi` | P2 | `+` | FRED/OECD `CSCICP03KRM665S` (CCSI, `+30d` lag) & `BSCICP03KRM665S` (BSI, `+30d` lag): equal-weighted level + 3M momentum |
+| 11 | `bok_ccsi_bsi` | P2 | `+` | FRED/OECD `CSCICP03KRM665S` (CCSI, `+30d` lag) & `BSCICP03KRM665S` (BSI, `+30d` lag): `0.5 * (CCSI - 100) + 0.5 * (BSI - 100)` anchored at 100 and standardized over 1260D |
 | 12 | `korea_exports_macro` | P2 | `+` | FRED `XTEXVA01KRM667S` (`+35d` lag): 12M YoY Korea exports growth rate |
 | 13 | `wiki_fomo_fear_polarity` | P3 | `+` | Wikimedia REST API (`ko.wikipedia`, daily 2015–present): 20D rolling `log((1 + Bullish Cluster Views) / (1 + Fear Cluster Views))` where Bullish = `[코스피, 코스닥, 삼성전자, SK하이닉스, 주식]` and Fear = `[공매도, 인버스, 환율, 금융위기, 기준금리]` |
-| 14 | `wiki_retail_attention_heat` | P3 | `+` | Wikimedia `ko.wikipedia` total equity attention ratio (`20D mean / 63D mean - 1`) signed by `sign(20D ^KS11 return)` |
-| 15 | `global_korea_attention` | P3 | `+` | Wikimedia `en.wikipedia` (`KOSPI`, `Samsung_Electronics`, `South_Korean_won`) 20D/63D attention ratio signed by `sign(20D EWY return)` |
+| 14 | `wiki_retail_attention_heat` | P3 | `+` | Wikimedia `ko.wikipedia` total equity attention ratio (`20D mean / 126D mean - 1`) scaled smoothly by `tanh(21D ^KS11 log-return / 0.05)` |
+| 15 | `global_korea_attention` | P3 | `+` | Wikimedia `en.wikipedia` (`KOSPI`, `Samsung_Electronics`, `South_Korean_won`) 20D/126D attention ratio scaled smoothly by `tanh(21D EWY log-return / 0.05)` |
 | 16 | `news_headline_sentiment` | P3 | `+` | Live Bilingual RSS News Sentiment (`Google News KR`, `Google News EN`, `Korea Herald Business`): lexicon-scored polarity `[-1, +1]` persisted daily in `data/state/news_sentiment_history.json` (used in historical composite once `>= 30` observations exist; always displayed live in Tab 4 & emails alongside Wikipedia historical proxy) |
 
 ### Supplementary Live Institutional Feeds (Displayed in Dashboard & Persisted in `data/state/`)
@@ -64,7 +64,7 @@ Every time-series component is oriented so **`+` = Bullish / Risk-On / Euphoric*
 
 - **Pillar Scores**: Equal-weighted average of available clipped component z-scores within each pillar, clipped to `[-3.0, +3.0]`.
 - **Raw Composite**: `0.45 * P1 + 0.35 * P2 + 0.20 * P3` (renormalized dynamically if a pillar is unavailable early in sample).
-- **Headline `kmsi_score` (`σ`)**: Strictly causal 252D rolling z-score (`min_periods=126`, `ddof=1`) of Raw Composite, clipped to `[-3.5, +3.5]`.
+- **Headline `kmsi_score` (`σ`)**: Zero-mean-shift causal 5-year (`1260D`, `min_periods=126`) Root-Mean-Square (RMS) scaling of Raw Composite (`raw_composite / sqrt(rolling_mean(raw_composite^2, 1260))`), clipped to `[-3.5, +3.5]`, preserving exact sign (`sign(kmsi_score) == sign(raw_composite)`).
 - **Fear & Greed Index (`kmsi_index`, `0–100`)**: `100.0 * norm.cdf(kmsi_score / 1.25)`.
 - **Sentiment Momentum (`kmsi_momentum`)**: 252D rolling z-score of 21D change in `kmsi_score`.
 

@@ -19,6 +19,7 @@ from kr_sentiment.config import (
     KMSI_INDEX_SCALE,
     KRX_BREADTH_LEADERS,
     MOMENTUM_DELTA_DAYS,
+    MOMENTUM_ZSCORE_WINDOW,
     NEWS_HISTORY_MIN_COMPOSITE_OBS,
     PILLAR_CLIP,
     PILLAR_CONFIG,
@@ -171,9 +172,17 @@ def compute_kmsi_model(
     semi_basket_raw = 100.0 * (1.0 + semi_ew_ret1).cumprod()
 
     ks_ret1 = ks.pct_change(fill_method=None)
-    kq_ret1 = kq.pct_change(fill_method=None)
     ks_vol20 = ks_ret1.rolling(20, min_periods=15).std(ddof=1) * np.sqrt(252.0) * 100.0
-    kq_vol20 = kq_ret1.rolling(20, min_periods=15).std(ddof=1) * np.sqrt(252.0) * 100.0
+    ks_log_ret1 = _safe_log_return(ks, 1)
+    kq_log_ret1 = _safe_log_return(kq, 1)
+    ks_down_vol20 = (
+        np.sqrt((ks_log_ret1.clip(upper=0.0) ** 2).rolling(20, min_periods=10).mean() * 252.0)
+        * 100.0
+    )
+    kq_down_vol20 = (
+        np.sqrt((kq_log_ret1.clip(upper=0.0) ** 2).rolling(20, min_periods=10).mean() * 252.0)
+        * 100.0
+    )
 
     # Lagged FRED macro series (strictly causal)
     ccsi_native = ds.fred_series.get("CSCICP03KRM665S", pd.Series(dtype=float))
@@ -185,8 +194,6 @@ def compute_kmsi_model(
 
     ccsi_lagged = apply_publication_lag(ccsi_native, FRED_PUBLICATION_LAGS["CSCICP03KRM665S"], full_cal)
     bsi_lagged = apply_publication_lag(bsi_native, FRED_PUBLICATION_LAGS["BSCICP03KRM665S"], full_cal)
-    ccsi_mom3m = apply_publication_lag(ccsi_native.diff(3), FRED_PUBLICATION_LAGS["CSCICP03KRM665S"], full_cal)
-    bsi_mom3m = apply_publication_lag(bsi_native.diff(3), FRED_PUBLICATION_LAGS["BSCICP03KRM665S"], full_cal)
     exports_yoy = apply_publication_lag(
         exp_native.pct_change(12, fill_method=None) * 100.0,
         FRED_PUBLICATION_LAGS["XTEXVA01KRM667S"],
@@ -204,14 +211,16 @@ def compute_kmsi_model(
     ks_ema126 = ks.ewm(span=126, adjust=False, min_periods=63).mean()
     raw_kospi_trend = 0.5 * _safe_log_return(ks, 63) + 0.5 * (ks / ks_ema126 - 1.0)
 
-    # 2. kosdaq_risk_appetite
-    raw_kosdaq_risk = _safe_log_return(kq, 63) - _safe_log_return(ks, 63)
+    # 2. kosdaq_risk_appetite (70% absolute KOSDAQ trend + 30% relative KOSDAQ/KOSPI)
+    kq_ema126 = kq.ewm(span=126, adjust=False, min_periods=63).mean()
+    kq_abs_trend = 0.5 * _safe_log_return(kq, 63) + 0.5 * (kq / kq_ema126 - 1.0)
+    kq_rel_ks = _safe_log_return(kq, 63) - _safe_log_return(ks, 63)
+    raw_kosdaq_risk = 0.70 * kq_abs_trend + 0.30 * kq_rel_ks
 
-    # 3. semi_bellwether
+    # 3. semi_bellwether (65% Samsung/SK Hynix absolute 63D log-return + 35% SOXX 63D log-return)
     semi_ret63 = 0.5 * (_safe_log_return(sam, 63) + _safe_log_return(hyn, 63))
-    semi_excess63 = semi_ret63 - _safe_log_return(ks, 63)
     soxx_ret63 = _safe_log_return(soxx_adj, 63)
-    raw_semi_bellwether = 0.5 * semi_excess63 + 0.5 * soxx_ret63
+    raw_semi_bellwether = 0.65 * semi_ret63 + 0.35 * soxx_ret63
 
     # 4. krx_breadth (10 liquid KRX leaders)
     breadth_prices = pd.DataFrame(
@@ -225,9 +234,8 @@ def compute_kmsi_model(
     med_ret21 = breadth_prices.pct_change(21, fill_method=None).median(axis=1)
     raw_krx_breadth = _causal_blend_subsignals([frac_above_50, med_ret21])
 
-    # 5. kr_vol_regime (inverted)
-    vol_blend = pd.concat([ks_vol20, kq_vol20, vix], axis=1).mean(axis=1, skipna=True)
-    raw_kr_vol_regime = -1.0 * vol_blend
+    # 5. kr_vol_regime (inverted downside semi-volatility blended with VIX via 1260D causal z-scores)
+    raw_kr_vol_regime = -1.0 * _causal_blend_subsignals([ks_down_vol20, kq_down_vol20, vix])
 
     # 6. usdkrw_fx_risk (inverted: KRW appreciation = positive sentiment)
     raw_usdkrw_fx_risk = -1.0 * _safe_log_return(krw, 63)
@@ -286,8 +294,8 @@ def compute_kmsi_model(
     ewy_basis_chg = _safe_log_return(ewy_adj, 20) - _safe_log_return(ks_usd, 20)
     raw_ewy_offshore_flow = _causal_blend_subsignals([ewy_signed_flow, ewy_basis_chg])
 
-    # 11. bok_ccsi_bsi
-    raw_bok_ccsi_bsi = _causal_blend_subsignals([ccsi_lagged, bsi_lagged, ccsi_mom3m, bsi_mom3m])
+    # 11. bok_ccsi_bsi (anchored around neutral 100.0 level, standardized over 1260D cycle)
+    raw_bok_ccsi_bsi = pd.concat([ccsi_lagged - 100.0, bsi_lagged - 100.0], axis=1).mean(axis=1, skipna=True)
 
     # 12. korea_exports_macro
     raw_korea_exports = exports_yoy
@@ -309,28 +317,28 @@ def compute_kmsi_model(
     else:
         raw_wiki_polarity = pd.Series(np.nan, index=full_cal, dtype=float)
 
-    # 14. wiki_retail_attention_heat
+    # 14. wiki_retail_attention_heat (126D baseline with smooth tanh directional scaling)
     if not ko_bull_daily.empty or not ko_fear_daily.empty:
         ko_total_daily = ko_bull_daily.add(ko_fear_daily, fill_value=0.0)
         ko_ratio_daily = (
             ko_total_daily.rolling(20, min_periods=10).mean()
-            / ko_total_daily.rolling(63, min_periods=30).mean().where(lambda x: x > 0)
+            / ko_total_daily.rolling(126, min_periods=63).mean().where(lambda x: x > 0)
             - 1.0
         )
         ko_ratio_cal = align_to_calendar(ko_ratio_daily, full_cal, ffill_limit=5)
-        raw_wiki_heat = ko_ratio_cal * np.sign(_safe_log_return(ks, 20))
+        raw_wiki_heat = ko_ratio_cal * np.tanh(_safe_log_return(ks, 21) / 0.05)
     else:
         raw_wiki_heat = pd.Series(np.nan, index=full_cal, dtype=float)
 
-    # 15. global_korea_attention
+    # 15. global_korea_attention (126D baseline with smooth tanh directional scaling)
     if not en_glob_daily.empty:
         en_ratio_daily = (
             en_glob_daily.rolling(20, min_periods=10).mean()
-            / en_glob_daily.rolling(63, min_periods=30).mean().where(lambda x: x > 0)
+            / en_glob_daily.rolling(126, min_periods=63).mean().where(lambda x: x > 0)
             - 1.0
         )
         en_ratio_cal = align_to_calendar(en_ratio_daily, full_cal, ffill_limit=5)
-        raw_global_attention = en_ratio_cal * np.sign(_safe_log_return(ewy_adj, 20))
+        raw_global_attention = en_ratio_cal * np.tanh(_safe_log_return(ewy_adj, 21) / 0.05)
     else:
         raw_global_attention = pd.Series(np.nan, index=full_cal, dtype=float)
 
@@ -362,7 +370,7 @@ def compute_kmsi_model(
         news_included = False
 
     # -----------------------------------------------------------------------
-    # Assemble raw & standardized (252D rolling z-score, clipped [-3, +3]) components
+    # Assemble raw & standardized (1260D / 5Y causal rolling z-score, clipped [-3, +3]) components
     # -----------------------------------------------------------------------
     raw_map: Dict[str, pd.Series] = {
         "kospi_trend": raw_kospi_trend,
@@ -423,12 +431,13 @@ def compute_kmsi_model(
         active_weight = active_weight + mask.astype(float) * w
 
     raw_composite = weighted_sum / active_weight.where(active_weight > 0.0)
-    kmsi_score = rolling_zscore(
-        raw_composite,
-        window=ZSCORE_WINDOW,
-        min_periods=ZSCORE_MIN_PERIODS,
-        clip=KMSI_CLIP,
+    # Zero-mean-shift causal 5Y RMS scaling: preserves exact sign(kmsi_score) == sign(raw_composite)
+    composite_rms = np.sqrt(
+        (raw_composite ** 2).rolling(window=ZSCORE_WINDOW, min_periods=ZSCORE_MIN_PERIODS).mean()
     )
+    safe_rms = composite_rms.where(composite_rms > 1e-12)
+    kmsi_score = (raw_composite / safe_rms).clip(-KMSI_CLIP, KMSI_CLIP)
+
     kmsi_index = pd.Series(
         100.0 * norm.cdf(kmsi_score.to_numpy(dtype=float) / KMSI_INDEX_SCALE),
         index=full_cal,
@@ -439,7 +448,7 @@ def compute_kmsi_model(
     kmsi_delta_21 = kmsi_score - kmsi_score.shift(MOMENTUM_DELTA_DAYS)
     kmsi_momentum = rolling_zscore(
         kmsi_delta_21,
-        window=ZSCORE_WINDOW,
+        window=MOMENTUM_ZSCORE_WINDOW,
         min_periods=ZSCORE_MIN_PERIODS,
         clip=KMSI_CLIP,
     )

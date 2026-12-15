@@ -26,9 +26,11 @@ from kr_sentiment.config import (
     ALL_YAHOO_TICKERS,
     COMPONENT_SPECS,
     FRED_PUBLICATION_LAGS,
+    MOMENTUM_ZSCORE_WINDOW,
     WIKI_EN_GLOBAL,
     WIKI_KO_BULLISH,
     WIKI_KO_FEAR,
+    ZSCORE_WINDOW,
     classify_bucket_index,
     classify_regime,
 )
@@ -230,6 +232,46 @@ def test_rolling_zscore_zero_variance_and_clipping():
     spike.iloc[299] = 1000.0
     z_spike = rolling_zscore(spike, window=252, min_periods=126, clip=3.0)
     assert z_spike.iloc[-1] == 3.0
+
+
+def test_recalibrated_rms_sign_preservation_and_downside_vol():
+    assert ZSCORE_WINDOW == 1260
+    assert MOMENTUM_ZSCORE_WINDOW == 252
+
+    ds = _make_synthetic_dataset(n_days=1050, seed=101)
+    model = compute_kmsi_model(ds)
+
+    valid = model.kmsi_score.dropna().index
+    assert len(valid) > 200
+    # Zero-mean-shift RMS scaling guarantees exact sign preservation
+    prod = model.kmsi_score.loc[valid] * model.raw_composite.loc[valid]
+    assert (prod >= 0.0).all()
+    assert model.kmsi_score.loc[valid].abs().max() <= 3.5 + 1e-12
+
+    # Pure upside parabolic rally in KOSPI/KOSDAQ must not spike downside semi-vol
+    ds_rally = _make_synthetic_dataset(n_days=1050, seed=101)
+    dates = ds_rally.yahoo_close["^KS11"].index
+    rally_dates = dates[-60:]
+    for sym in ("^KS11", "^KQ11"):
+        base = ds_rally.yahoo_close[sym].copy()
+        start_px = float(base.loc[dates[-61]])
+        # +1.5% every single day -> zero negative daily returns -> zero downside semi-vol
+        base.loc[rally_dates] = start_px * (1.015 ** np.arange(1, 61))
+        ds_rally.yahoo_close[sym] = base
+        ds_rally.yahoo_adj_close[sym] = base.copy()
+    # Keep VIX calm during rally
+    ds_rally.yahoo_close["^VIX"].loc[rally_dates] = 13.0
+    ds_rally.yahoo_adj_close["^VIX"].loc[rally_dates] = 13.0
+
+    m_rally = compute_kmsi_model(ds_rally)
+    # Inverted vol regime must be positive (calm / risk-on) rather than crash-negative
+    assert float(m_rally.components_z["kr_vol_regime"].iloc[-1]) > 0.0
+    assert float(m_rally.kmsi_score.iloc[-1]) > 0.0
+
+    # Verify CCSI/BSI anchored at 100.0 is positive whenever both surveys > 100
+    above_100 = (model.aligned_market["bok_ccsi"] > 100.0) & (model.aligned_market["bok_bsi"] > 100.0)
+    if above_100.any():
+        assert (model.components_raw.loc[above_100, "bok_ccsi_bsi"] > 0.0).all()
 
 
 # ---------------------------------------------------------------------------

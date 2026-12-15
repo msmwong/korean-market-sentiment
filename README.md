@@ -20,14 +20,14 @@ Built collaboratively by the 5-agent engineering & research team:
 
 ## Methodology: 3 Pillars & 16 Strictly Causal Indicators
 
-Every time-series component is oriented so **`+` = Bullish / Risk-On / Euphoric** and **`-` = Bearish / Risk-Off / Fearful**, standardized via a strictly causal **252-trading-day rolling z-score** (`min_periods=126`, `ddof=1`, clipped to `±3.0σ`), and aligned to the KOSPI (`^KS11`) trading calendar. Monthly macro surveys and export series are shifted forward by realistic publication lags (`+30d` / `+35d`) prior to forward-filling so no look-ahead bias can enter the historical panel.
+Every time-series component is oriented so **`+` = Bullish / Risk-On / Euphoric** and **`-` = Bearish / Risk-Off / Fearful**, standardized via a strictly causal **1260-trading-day (5-year) rolling z-score** (`min_periods=126`, `ddof=1`, clipped to `±3.0σ`), and aligned to the KOSPI (`^KS11`) trading calendar. Headline `kmsi_score` scales the 3-pillar raw composite by its strictly causal 5-year **Root-Mean-Square (RMS)** without rolling mean subtraction—preserving exact sign (`sign(kmsi_score) == sign(raw_composite)`) across multi-quarter bull and bear cycles—while `kmsi_momentum` stays a 252D z-score of 21D changes. Monthly macro surveys and export series are shifted forward by realistic publication lags (`+30d` / `+35d`) prior to forward-filling so no look-ahead bias can enter the historical panel.
 
 ### Pillar 1 — Market Internals & Cross-Asset (`45%` weight, 7 components)
 1. **KOSPI Trend & Momentum (`kospi_trend`)**: `^KS11` 63D log-return & distance from 126D EMA.
-2. **KOSDAQ Domestic Risk Appetite (`kosdaq_risk_appetite`)**: `^KQ11 / ^KS11` 63D relative performance.
-3. **Semiconductor Bellwether Leadership (`semi_bellwether`)**: Samsung Electronics (`005930.KS`) & SK Hynix (`000660.KS`) excess return vs. KOSPI blended with `SOXX` global semi momentum.
+2. **KOSDAQ Domestic Risk Appetite (`kosdaq_risk_appetite`)**: 70% absolute KOSDAQ (`^KQ11`) trend (`63D log-return` & `EMA126` distance) + 30% relative `^KQ11 / ^KS11` 63D performance.
+3. **Semiconductor Bellwether Leadership (`semi_bellwether`)**: 65% Samsung Electronics (`005930.KS`) & SK Hynix (`000660.KS`) equal-weight 63D log-return + 35% `SOXX` global semi 63D log-return.
 4. **KRX 10-Stock Blue-Chip Breadth (`krx_breadth`)**: Fraction of 10 liquid KRX leaders (`Samsung`, `SK Hynix`, `Naver`, `Kakao`, `Hyundai Motor`, `Kia`, `KB Financial`, `Shinhan Financial`, `Samsung Biologics`, `Celltrion`) above their 50D SMA blended with cross-sectional median 21D return.
-5. **Korea Volatility Regime (`kr_vol_regime`, inverted)**: Blend of 20D KOSPI realized vol, 20D KOSDAQ realized vol, and `^VIX` spillover.
+5. **Korea Volatility Regime (`kr_vol_regime`, inverted)**: 1260D causal z-score blend of 20D KOSPI **downside semi-volatility**, 20D KOSDAQ downside semi-volatility, and `^VIX` spillover (upside melt-ups no longer read as crash panic).
 6. **USD/KRW FX Risk (`usdkrw_fx_risk`, inverted)**: 63D USD/KRW (`KRW=X`) return (KRW appreciation = Risk-On).
 7. **Korea Rates & EM Credit (`ktb_em_risk`)**: `EWY/EEM` relative strength, inverted FRED EM Corporate OAS (`BAMLEMCBPIOAS`), KTB 10Y ETF (`148070.KS`) momentum, and lagged KTB `10Y − 3M` curve slope (paired with live Naver KTB `10Y` & `3Y` yields).
 
@@ -35,14 +35,14 @@ Every time-series component is oriented so **`+` = Bullish / Risk-On / Euphoric*
 8. **KOSPI200 Retail Leverage vs. Inverse-2X ("곱버스") Ratio (`kodex_lev_inv_ratio`)**: 20D log dollar-volume ratio of KODEX Leverage (`122630.KS`) vs. KODEX 200 Futures Inverse 2X (`252670.KS`) + signed volume impulse.
 9. **KOSDAQ150 Retail Leverage vs. Inverse Ratio (`kosdaq_lev_inv_ratio`)**: 20D log dollar-volume ratio of `233740.KS` vs. `251340.KS`.
 10. **Offshore Foreign Flow Proxy (`ewy_offshore_flow`)**: `EWY` 20D signed dollar-volume flow intensity + FX-adjusted `EWY` vs. `^KS11` offshore basis change.
-11. **Korea Consumer & Business Surveys (`bok_ccsi_bsi`, `+30d` lag)**: Live OECD SDMX (`CCICP` & `BCICP`, FRED fallback) level + 3M momentum.
+11. **Korea Consumer & Business Surveys (`bok_ccsi_bsi`, `+30d` lag)**: Live OECD SDMX (`CCICP` & `BCICP`, FRED fallback) anchored around 100 (`0.5 * (CCSI − 100) + 0.5 * (BSI − 100)`) and standardized over the 1260D causal cycle window.
 12. **Korea Export Cycle Impulse (`korea_exports_macro`, `+35d` lag)**: FRED `XTEXVA01KRM667S` 12M YoY growth rate.
 - **Live KRX Investor Flows**: Real-time daily KOSPI & KOSDAQ Retail (Personal), Foreign, and Institutional net buying (KRW Bn) fetched from Naver Finance APIs and persisted in `data/state/krx_investor_flows.json`.
 
 ### Pillar 3 — Search Attention & Bilingual News Pulse (`20%` weight, 4 components)
 13. **Korean Wikipedia FOMO vs. Fear Polarity (`wiki_fomo_fear_polarity`)**: 20D log-ratio of daily `ko.wikipedia` views for Bullish/FOMO terms (`코스피`, `코스닥`, `삼성전자`, `SK하이닉스`, `주식`) vs. Fear/Hedging terms (`공매도`, `인버스`, `환율`, `금융위기`, `기준금리`).
-14. **Korean Retail Attention Heat (`wiki_retail_attention_heat`)**: Total Korean equity pageview surge vs. 63D baseline, signed by 20D KOSPI direction.
-15. **Global Korea Market Attention (`global_korea_attention`)**: `en.wikipedia` (`KOSPI`, `Samsung_Electronics`, `South_Korean_won`) surge signed by 20D `EWY` trend.
+14. **Korean Retail Attention Heat (`wiki_retail_attention_heat`)**: Total Korean equity pageview surge vs. 126D baseline, smoothly scaled by `tanh(21D KOSPI log-return / 0.05)`.
+15. **Global Korea Market Attention (`global_korea_attention`)**: `en.wikipedia` (`KOSPI`, `Samsung_Electronics`, `South_Korean_won`) 20D/126D surge smoothly scaled by `tanh(21D EWY log-return / 0.05)`.
 16. **Bilingual Financial News Sentiment (`news_headline_sentiment`)**: Live Korean (`Google News KR`) + English (`Google News EN`, `Korea Herald Business`) financial RSS headlines scored with a transparent bilingual financial lexicon and persisted daily in `data/state/news_sentiment_history.json`.
 
 ### Headline KMSI Regimes
