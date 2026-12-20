@@ -2,8 +2,8 @@ name: Daily KMSI Sentiment Refresh & Extreme Alerts (06:00 HKT)
 
 on:
   schedule:
-    # Mon-Fri 22:00 UTC = 06:00 AM HKT (UTC+8, no DST) — refresh free public feeds, rebuild dashboard, check extreme alerts
-    - cron: '0 22 * * 1-5'
+    # Sun-Fri 22:00 UTC = Mon-Sat 06:00 AM HKT (UTC+8, no DST) — refresh free public feeds, rebuild dashboard, check extreme alerts
+    - cron: '0 22 * * 0-5'
   workflow_dispatch:
     inputs:
       mode:
