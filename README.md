@@ -96,7 +96,7 @@ pytest -v
 
 ## Automated HKT Workflows & GitHub Pages
 
-- **Daily Weekday Refresh & Extreme Alerts** (`.github/workflows/daily_sentiment.yml`): Runs **Mon–Fri 06:00 AM HKT** (`0 22 * * 1-5` UTC), refreshes all feeds, rebuilds & deploys `dist/` to GitHub Pages, and dispatches SHA-256 deduplicated alerts only when an extreme condition triggers (`KMSI ≥ +1.50σ / ≤ −1.50σ`, regime transition, `|Momentum| ≥ 1.75σ`, or `|P1 − P2| ≥ 2.0σ` / any pillar `≥ 2.0σ`).
+- **Daily Market Refresh & Extreme Alerts** (`.github/workflows/daily_sentiment.yml`): Runs **Mon–Sat 06:00 AM HKT** (`0 22 * * 0-5` UTC), refreshes all feeds, rebuilds & deploys `dist/` to GitHub Pages, and dispatches SHA-256 deduplicated alerts only when an extreme condition triggers (`KMSI ≥ +1.50σ / ≤ −1.50σ`, regime transition, `|Momentum| ≥ 1.75σ`, or `|P1 − P2| ≥ 2.0σ` / any pillar `≥ 2.0σ`).
 - **Weekly Executive Briefing** (`.github/workflows/weekly_briefing.yml`): Runs **Monday 07:30 AM HKT** (`30 23 * * 0` UTC).
 - **SMTP Secrets** (Repository Settings → Secrets → Actions): `SMTP_HOST`, `SMTP_PORT` (`587`), `SMTP_USER`, `SMTP_PASS` (or `GMAIL_APP_PASSWORD`), `ALERT_TO_EMAIL`. Automatically falls back to `--mode dry-run` when secrets are unset.
 - **Live Hosted Dashboard**: [https://msmwong.github.io/korean-market-sentiment/](https://msmwong.github.io/korean-market-sentiment/)
