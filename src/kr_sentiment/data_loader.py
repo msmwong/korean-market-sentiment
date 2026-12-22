@@ -22,7 +22,10 @@ from curl_cffi import requests as cffi_requests
 
 from kr_sentiment.config import (
     ALL_YAHOO_TICKERS,
+    DAUM_KRX_FLOW_URL_TEMPLATE,
     FRED_SERIES,
+    KRX_FLOW_HISTORY_MAX_DAYS,
+    KRX_FLOW_HISTORY_PAGES,
     KRX_FLOWS_STATE_PATH,
     KST_TIMEZONE,
     NAVER_BOND_URLS,
@@ -77,6 +80,40 @@ def _parse_krx_eok_to_bn(raw_val: Any) -> Optional[float]:
         return round(float(s) / 10.0, 2)
     except ValueError:
         return None
+
+
+def _parse_daum_krw_to_bn(raw_val: Any) -> Optional[float]:
+    """Convert Daum Finance KRW investor flow value to KRW Bn (10억원), rounded to 1 decimal."""
+    if raw_val is None:
+        return None
+    try:
+        val = float(raw_val)
+    except (TypeError, ValueError):
+        return None
+    if np.isnan(val) or np.isinf(val):
+        return None
+    return round(val / 1e9, 1)
+
+
+def _parse_daum_krx_flow_rows(rows: List[Dict[str, Any]]) -> Dict[str, Dict[str, Optional[float]]]:
+    """Parse Daum Finance daily market_index/days JSON rows into bizdate -> investor flow dicts."""
+    parsed: Dict[str, Dict[str, Optional[float]]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        date_str = str(row.get("date") or "").strip()[:10]
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_str):
+            continue
+        entry = {
+            "personal_bn_krw": _parse_daum_krw_to_bn(row.get("individualStraightPurchasePrice")),
+            "foreign_bn_krw": _parse_daum_krw_to_bn(row.get("foreignStraightPurchasePrice")),
+            "institutional_bn_krw": _parse_daum_krw_to_bn(row.get("institutionStraightPurchasePrice")),
+        }
+        if all(v is None for v in entry.values()):
+            continue
+        if date_str not in parsed:
+            parsed[date_str] = entry
+    return parsed
 
 
 def _is_cache_fresh(path: Path, max_age_hours: float = 12.0) -> bool:
@@ -433,6 +470,116 @@ def _fetch_naver_json(
     return None, "unavailable"
 
 
+def _fetch_daum_krx_flow_history(
+    market: str,
+    refresh: bool = False,
+    cache_dir: Path = RAW_DATA_DIR,
+    pages: int = KRX_FLOW_HISTORY_PAGES,
+) -> Tuple[Dict[str, Dict[str, Optional[float]]], str]:
+    """Fetch 1Y+ daily historical KRX investor flows from Daum Finance with disk cache fallback."""
+    market_upper = market.upper()
+    market_lower = market_upper.lower()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_path = cache_dir / f"daum_krx_flows_{market_lower}.json"
+
+    if not refresh and _is_cache_fresh(cache_path, max_age_hours=4.0):
+        try:
+            raw = json.loads(cache_path.read_text(encoding="utf-8"))
+            rows = raw.get("data") if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+            parsed = _parse_daum_krx_flow_rows(rows or [])
+            if parsed:
+                return parsed, "cached"
+        except (OSError, json.JSONDecodeError) as exc:
+            LOGGER.warning("Could not read Daum KRX flow cache %s: %s", cache_path, exc)
+
+    headers = {
+        "Referer": f"https://finance.daum.net/domestic/{market_lower}",
+        "User-Agent": "Mozilla/5.0",
+    }
+    combined_rows: List[Dict[str, Any]] = []
+    seen_dates: set[str] = set()
+    pages_succeeded = 0
+    last_err: Optional[Exception] = None
+
+    for page in range(1, max(1, int(pages)) + 1):
+        url = DAUM_KRX_FLOW_URL_TEMPLATE.format(page=page, market=market_upper)
+        page_rows: Optional[List[Dict[str, Any]]] = None
+        for attempt in range(3):
+            try:
+                resp = requests.get(url, headers=headers, timeout=15)
+                if resp.status_code == 200:
+                    payload = resp.json()
+                    data_list = payload.get("data") if isinstance(payload, dict) else None
+                    if isinstance(data_list, list):
+                        page_rows = data_list
+                        break
+                    last_err = ValueError(f"Unexpected Daum JSON shape for {market_upper} page {page}")
+                else:
+                    last_err = RuntimeError(f"HTTP {resp.status_code}")
+            except Exception as exc:
+                last_err = exc
+            time.sleep(0.5 * (attempt + 1))
+
+        if page_rows is None:
+            LOGGER.warning("Daum %s page %d failed (%s)", market_upper, page, last_err)
+            break
+
+        pages_succeeded += 1
+        if not page_rows:
+            break
+        for row in page_rows:
+            if not isinstance(row, dict):
+                continue
+            d_key = str(row.get("date") or "").strip()[:10]
+            if d_key and d_key not in seen_dates:
+                seen_dates.add(d_key)
+                combined_rows.append(row)
+
+    # If later pages failed transiently, preserve older cached rows behind fresh page-1 rows
+    if pages_succeeded < pages and cache_path.exists():
+        try:
+            raw_cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            cached_rows = (
+                raw_cached.get("data")
+                if isinstance(raw_cached, dict)
+                else (raw_cached if isinstance(raw_cached, list) else [])
+            )
+            for row in cached_rows or []:
+                if not isinstance(row, dict):
+                    continue
+                d_key = str(row.get("date") or "").strip()[:10]
+                if d_key and d_key not in seen_dates:
+                    seen_dates.add(d_key)
+                    combined_rows.append(row)
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    parsed_live = _parse_daum_krx_flow_rows(combined_rows)
+    if pages_succeeded > 0 and parsed_live:
+        cache_payload = {
+            "market": market_upper,
+            "pages": pages_succeeded,
+            "fetched_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "data": combined_rows,
+        }
+        cache_path.write_text(json.dumps(cache_payload, ensure_ascii=False), encoding="utf-8")
+        return parsed_live, "live"
+
+    if cache_path.exists():
+        LOGGER.warning("Daum %s failed (%s); falling back to cached JSON.", market_upper, last_err)
+        try:
+            raw = json.loads(cache_path.read_text(encoding="utf-8"))
+            rows = raw.get("data") if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+            parsed = _parse_daum_krx_flow_rows(rows or [])
+            if parsed:
+                return parsed, "cached"
+        except (OSError, json.JSONDecodeError) as exc:
+            LOGGER.warning("Could not parse cached Daum %s JSON: %s", market_upper, exc)
+
+    LOGGER.warning("Daum %s unavailable and no cache exists: %s", market_upper, last_err)
+    return {}, "unavailable"
+
+
 def _load_krx_flow_history(path: Path = KRX_FLOWS_STATE_PATH) -> List[Dict[str, Any]]:
     if not path.exists():
         return []
@@ -447,18 +594,95 @@ def _load_krx_flow_history(path: Path = KRX_FLOWS_STATE_PATH) -> List[Dict[str, 
     return []
 
 
+def _merge_krx_flow_history(
+    existing_history: List[Dict[str, Any]],
+    daum_kospi: Dict[str, Dict[str, Optional[float]]],
+    daum_kosdaq: Dict[str, Dict[str, Optional[float]]],
+    naver_snapshot: Optional[Dict[str, Any]] = None,
+    max_days: int = KRX_FLOW_HISTORY_MAX_DAYS,
+) -> List[Dict[str, Any]]:
+    """Merge existing state, Daum 1Y+ authoritative history, and live Naver snapshot chronologically."""
+    empty_flows = lambda: {
+        "personal_bn_krw": None,
+        "foreign_bn_krw": None,
+        "institutional_bn_krw": None,
+    }
+
+    by_date: Dict[str, Dict[str, Any]] = {}
+    for row in existing_history:
+        if not isinstance(row, dict) or not row.get("bizdate"):
+            continue
+        d = str(row["bizdate"])[:10]
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", d):
+            continue
+        kp_src = row.get("kospi") if isinstance(row.get("kospi"), dict) else {}
+        kq_src = row.get("kosdaq") if isinstance(row.get("kosdaq"), dict) else {}
+        by_date[d] = {
+            "bizdate": d,
+            "kospi": {k: kp_src.get(k) for k in ("personal_bn_krw", "foreign_bn_krw", "institutional_bn_krw")},
+            "kosdaq": {k: kq_src.get(k) for k in ("personal_bn_krw", "foreign_bn_krw", "institutional_bn_krw")},
+        }
+
+    # Daum Finance authoritative closed-session history overrides prior state entries
+    daum_dates = sorted(set(daum_kospi.keys()) | set(daum_kosdaq.keys()))
+    for d in daum_dates:
+        prev = by_date.get(d, {})
+        kp = dict(daum_kospi[d]) if d in daum_kospi else dict(prev.get("kospi") or empty_flows())
+        kq = dict(daum_kosdaq[d]) if d in daum_kosdaq else dict(prev.get("kosdaq") or empty_flows())
+        by_date[d] = {
+            "bizdate": d,
+            "kospi": kp,
+            "kosdaq": kq,
+        }
+
+    # Live Naver snapshot overrides/fills only the latest session (>= latest Daum date)
+    latest_daum_date = daum_dates[-1] if daum_dates else None
+    if isinstance(naver_snapshot, dict) and naver_snapshot.get("bizdate"):
+        nav_date = str(naver_snapshot["bizdate"])[:10]
+        nav_kp = naver_snapshot.get("kospi") if isinstance(naver_snapshot.get("kospi"), dict) else {}
+        nav_kq = naver_snapshot.get("kosdaq") if isinstance(naver_snapshot.get("kosdaq"), dict) else {}
+        has_live = any(v is not None for v in nav_kp.values()) or any(v is not None for v in nav_kq.values())
+        if has_live and re.match(r"^\d{4}-\d{2}-\d{2}$", nav_date):
+            if latest_daum_date is None or nav_date >= latest_daum_date:
+                base = by_date.get(nav_date, {"bizdate": nav_date, "kospi": empty_flows(), "kosdaq": empty_flows()})
+                merged_kp = dict(base["kospi"])
+                merged_kq = dict(base["kosdaq"])
+                for k in ("personal_bn_krw", "foreign_bn_krw", "institutional_bn_krw"):
+                    if nav_kp.get(k) is not None:
+                        merged_kp[k] = nav_kp[k]
+                    if nav_kq.get(k) is not None:
+                        merged_kq[k] = nav_kq[k]
+                by_date[nav_date] = {
+                    "bizdate": nav_date,
+                    "kospi": merged_kp,
+                    "kosdaq": merged_kq,
+                }
+
+    merged = [by_date[d] for d in sorted(by_date.keys())]
+    if max_days > 0:
+        merged = merged[-max_days:]
+    return merged
+
+
+def _persist_krx_flow_history(
+    history: List[Dict[str, Any]],
+    path: Path = KRX_FLOWS_STATE_PATH,
+    max_days: int = KRX_FLOW_HISTORY_MAX_DAYS,
+) -> List[Dict[str, Any]]:
+    trimmed = history[-max_days:] if max_days > 0 else list(history)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(trimmed, indent=2, ensure_ascii=False), encoding="utf-8")
+    return trimmed
+
+
 def _persist_krx_flow_snapshot(
     snapshot: Dict[str, Any],
     path: Path = KRX_FLOWS_STATE_PATH,
-    max_days: int = 730,
+    max_days: int = KRX_FLOW_HISTORY_MAX_DAYS,
 ) -> List[Dict[str, Any]]:
     history = _load_krx_flow_history(path)
-    by_date = {str(row["bizdate"]): row for row in history}
-    by_date[str(snapshot["bizdate"])] = snapshot
-    merged = [by_date[d] for d in sorted(by_date.keys())][-max_days:]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
-    return merged
+    merged = _merge_krx_flow_history(history, {}, {}, naver_snapshot=snapshot, max_days=max_days)
+    return _persist_krx_flow_history(merged, path=path, max_days=max_days)
 
 
 def _format_bizdate(raw_bizdate: Optional[str]) -> str:
@@ -473,12 +697,15 @@ def _fetch_krx_flows_and_bonds(
     cache_dir: Path = RAW_DATA_DIR,
     flows_state_path: Path = KRX_FLOWS_STATE_PATH,
     persist_state: bool = True,
-) -> Tuple[Dict[str, Any], pd.Series, pd.Series, Dict[str, Any]]:
-    """Fetch Naver live KRX investor flows (KOSPI/KOSDAQ) and daily KTB 10Y/3Y yields."""
+) -> Tuple[Dict[str, Any], pd.Series, pd.Series, Dict[str, Any], Dict[str, Any]]:
+    """Fetch Naver live KRX flows/KTB yields and Daum Finance 1Y+ historical KRX investor flows."""
     kospi_raw, st_kp = _fetch_naver_json("trend_kospi", NAVER_TREND_URLS["kospi"], refresh=refresh, cache_dir=cache_dir)
     kosdaq_raw, st_kq = _fetch_naver_json("trend_kosdaq", NAVER_TREND_URLS["kosdaq"], refresh=refresh, cache_dir=cache_dir)
     b10_raw, st_10 = _fetch_naver_json("bond_ktb_10y", NAVER_BOND_URLS["ktb_10y"], refresh=refresh, cache_dir=cache_dir)
     b3_raw, st_3 = _fetch_naver_json("bond_ktb_3y", NAVER_BOND_URLS["ktb_3y"], refresh=refresh, cache_dir=cache_dir)
+
+    daum_kospi, st_daum_kp = _fetch_daum_krx_flow_history("KOSPI", refresh=refresh, cache_dir=cache_dir)
+    daum_kosdaq, st_daum_kq = _fetch_daum_krx_flow_history("KOSDAQ", refresh=refresh, cache_dir=cache_dir)
 
     bizdate = _format_bizdate((kospi_raw or {}).get("bizdate") or (kosdaq_raw or {}).get("bizdate"))
     kospi_flows = {
@@ -498,15 +725,24 @@ def _fetch_krx_flows_and_bonds(
         "kospi": kospi_flows,
         "kosdaq": kosdaq_flows,
     }
-    if persist_state and has_live_flow:
-        history = _persist_krx_flow_snapshot(snapshot, path=flows_state_path)
-    else:
-        history = _load_krx_flow_history(flows_state_path)
 
+    existing_history = _load_krx_flow_history(flows_state_path)
+    history = _merge_krx_flow_history(
+        existing_history=existing_history,
+        daum_kospi=daum_kospi,
+        daum_kosdaq=daum_kosdaq,
+        naver_snapshot=snapshot if has_live_flow else None,
+        max_days=KRX_FLOW_HISTORY_MAX_DAYS,
+    )
+    if persist_state and history:
+        history = _persist_krx_flow_history(history, path=flows_state_path, max_days=KRX_FLOW_HISTORY_MAX_DAYS)
+
+    latest_entry = history[-1] if history else snapshot
     krx_live_flows = {
-        "bizdate": bizdate,
-        "kospi": kospi_flows,
-        "kosdaq": kosdaq_flows,
+        "bizdate": latest_entry["bizdate"],
+        "kospi": latest_entry["kospi"],
+        "kosdaq": latest_entry["kosdaq"],
+        "source": "Daum Finance (1Y+ Daily History) + Naver Finance (Live)",
         "history": history,
     }
 
@@ -543,14 +779,33 @@ def _fetch_krx_flows_and_bonds(
     if not ktb_10y.empty:
         last_date = max(last_date, ktb_10y.index.max().strftime("%Y-%m-%d"))
 
-    provenance = {
+    naver_provenance = {
         "name": "Naver Mobile KRX & KTB Feeds",
         "series_count": 4,
         "status": overall_status,
         "last_date": last_date,
         "lag_days": 0,
     }
-    return krx_live_flows, ktb_10y, ktb_3y, provenance
+
+    daum_statuses = [st_daum_kp, st_daum_kq]
+    if any(s == "live" for s in daum_statuses):
+        daum_status = "live"
+    elif any(s == "cached" for s in daum_statuses):
+        daum_status = "cached"
+    else:
+        daum_status = "unavailable"
+
+    daum_all_dates = sorted(set(daum_kospi.keys()) | set(daum_kosdaq.keys()))
+    daum_last_date = daum_all_dates[-1] if daum_all_dates else "N/A"
+    daum_provenance = {
+        "name": "Daum Finance KRX Investor Flows (1Y+)",
+        "series_count": 2,
+        "status": daum_status,
+        "last_date": daum_last_date,
+        "lag_days": 0,
+    }
+
+    return krx_live_flows, ktb_10y, ktb_3y, naver_provenance, daum_provenance
 
 
 # ---------------------------------------------------------------------------
@@ -665,8 +920,8 @@ def load_all_kmsi_data(
             else:
                 ds.series_status[f"wiki:{proj}:{art}"] = {"status": st, "last_date": None, "rows": 0}
 
-        # Collect Naver & News
-        krx_flows, ktb_10y, ktb_3y, naver_prov = naver_fut.result()
+        # Collect Naver, Daum & News
+        krx_flows, ktb_10y, ktb_3y, naver_prov, daum_prov = naver_fut.result()
         news_pulse, news_prov = news_fut.result()
 
     ds.wiki_ko_bullish = pd.DataFrame(ko_bull_dict).sort_index() if ko_bull_dict else pd.DataFrame()
@@ -714,6 +969,7 @@ def load_all_kmsi_data(
             "lag_days": 0,
         },
         naver_prov,
+        daum_prov,
         news_prov,
     ]
     return ds

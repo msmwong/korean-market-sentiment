@@ -134,6 +134,15 @@ NAVER_BOND_URLS: Dict[str, str] = {
 }
 
 # ---------------------------------------------------------------------------
+# Daum Finance API (1Y+ daily historical KRX investor net buying flows)
+# ---------------------------------------------------------------------------
+DAUM_KRX_FLOW_URL_TEMPLATE = (
+    "https://finance.daum.net/api/market_index/days?page={page}&perPage=100&market={market}"
+)
+KRX_FLOW_HISTORY_PAGES = 3
+KRX_FLOW_HISTORY_MAX_DAYS = 300
+
+# ---------------------------------------------------------------------------
 # Wikimedia Pageviews clusters
 # ---------------------------------------------------------------------------
 WIKI_KO_BULLISH: Tuple[str, ...] = (

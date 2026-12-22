@@ -35,7 +35,14 @@ from kr_sentiment.config import (
     classify_regime,
 )
 from kr_sentiment.dashboard_builder import build_dashboard
-from kr_sentiment.data_loader import KMSIDataset, _parse_krx_eok_to_bn, _parse_oecd_kor_surveys
+from kr_sentiment.data_loader import (
+    KMSIDataset,
+    _merge_krx_flow_history,
+    _parse_daum_krw_to_bn,
+    _parse_daum_krx_flow_rows,
+    _parse_krx_eok_to_bn,
+    _parse_oecd_kor_surveys,
+)
 from kr_sentiment.models import (
     apply_publication_lag,
     compute_kmsi_model,
@@ -299,6 +306,117 @@ def test_naver_eok_to_bn_krw_conversion():
     assert _parse_krx_eok_to_bn("-17,487") == -1748.7
     assert _parse_krx_eok_to_bn("985") == 98.5
     assert _parse_krx_eok_to_bn(None) is None
+
+
+def test_daum_krx_flow_parsing_merge_and_1y_retention():
+    # 1. Exact KRW -> KRW Bn (10억원) conversion matching Naver (+7,434 억원 == +743.4 Bn)
+    assert _parse_daum_krw_to_bn(743383024882.0) == 743.4
+    assert _parse_daum_krw_to_bn(-874017948284.0) == -874.0
+    assert _parse_daum_krw_to_bn(None) is None
+    assert _parse_daum_krw_to_bn("not-a-number") is None
+
+    # 2. Daum JSON row parsing with None-handling and duplicate-date deduplication
+    raw_daum_kospi = [
+        {
+            "date": "2026-12-22 00:00:00",
+            "individualStraightPurchasePrice": 743383024882.0,
+            "foreignStraightPurchasePrice": -621413762355.0,
+            "institutionStraightPurchasePrice": -183233337190.0,
+        },
+        # Duplicate older entry for same date should not overwrite first (fresher) row
+        {
+            "date": "2026-12-22 00:00:00",
+            "individualStraightPurchasePrice": 111000000000.0,
+            "foreignStraightPurchasePrice": -111000000000.0,
+            "institutionStraightPurchasePrice": 0.0,
+        },
+        {
+            "date": "2026-12-21 00:00:00",
+            "individualStraightPurchasePrice": -874017948284.0,
+            "foreignStraightPurchasePrice": -475670524909.0,
+            "institutionStraightPurchasePrice": 1301508154215.0,
+        },
+        # All-None row should be ignored safely
+        {
+            "date": "2026-12-20 00:00:00",
+            "individualStraightPurchasePrice": None,
+            "foreignStraightPurchasePrice": None,
+            "institutionStraightPurchasePrice": None,
+        },
+    ]
+    parsed_kp = _parse_daum_krx_flow_rows(raw_daum_kospi)
+    assert set(parsed_kp.keys()) == {"2026-12-21", "2026-12-22"}
+    assert parsed_kp["2026-12-22"] == {
+        "personal_bn_krw": 743.4,
+        "foreign_bn_krw": -621.4,
+        "institutional_bn_krw": -183.2,
+    }
+
+    parsed_kq = _parse_daum_krx_flow_rows(
+        [
+            {
+                "date": "2026-12-22 00:00:00",
+                "individualStraightPurchasePrice": 185556443640.0,
+                "foreignStraightPurchasePrice": -124930632520.0,
+                "institutionStraightPurchasePrice": -45986439129.0,
+            },
+            {
+                "date": "2026-12-21 00:00:00",
+                "individualStraightPurchasePrice": 14378143392.0,
+                "foreignStraightPurchasePrice": -120486366670.0,
+                "institutionStraightPurchasePrice": 128718458559.0,
+            },
+        ]
+    )
+
+    # 3. Merge precedence: Daum overrides stale prior intraday state; live Naver overrides latest (>= Daum max date)
+    existing_state = [
+        {
+            "bizdate": "2026-12-21",
+            "kospi": {"personal_bn_krw": 40.4, "foreign_bn_krw": -667.3, "institutional_bn_krw": 622.0},
+            "kosdaq": {"personal_bn_krw": -112.9, "foreign_bn_krw": 12.4, "institutional_bn_krw": 126.5},
+        }
+    ]
+    naver_live_same_day = {
+        "bizdate": "2026-12-22",
+        "kospi": {"personal_bn_krw": 750.0, "foreign_bn_krw": -625.0, "institutional_bn_krw": -180.0},
+        "kosdaq": {"personal_bn_krw": 190.2, "foreign_bn_krw": -120.1, "institutional_bn_krw": -50.0},
+    }
+    merged = _merge_krx_flow_history(existing_state, parsed_kp, parsed_kq, naver_snapshot=naver_live_same_day)
+    assert [r["bizdate"] for r in merged] == ["2026-12-21", "2026-12-22"]
+    # Prior date must keep Daum authoritative closed-session numbers, not stale intraday state
+    assert merged[0]["kospi"]["personal_bn_krw"] == -874.0
+    assert merged[0]["kosdaq"]["institutional_bn_krw"] == 128.7
+    # Latest date must reflect live Naver override
+    assert merged[1]["kospi"]["personal_bn_krw"] == 750.0
+    assert merged[1]["kosdaq"]["personal_bn_krw"] == 190.2
+
+    # 4. Stale Naver snapshot (< latest Daum date) must NOT overwrite Daum authoritative history
+    stale_naver = {
+        "bizdate": "2026-12-21",
+        "kospi": {"personal_bn_krw": 999.9, "foreign_bn_krw": -999.9, "institutional_bn_krw": 0.0},
+        "kosdaq": {"personal_bn_krw": 0.0, "foreign_bn_krw": 0.0, "institutional_bn_krw": 0.0},
+    }
+    merged_stale_nav = _merge_krx_flow_history([], parsed_kp, parsed_kq, naver_snapshot=stale_naver)
+    assert merged_stale_nav[0]["kospi"]["personal_bn_krw"] == -874.0
+
+    # 5. >= 1Y retention: 320 trading days trims cleanly to most recent 300 sorted ascending
+    bdays = pd.bdate_range("2025-09-01", periods=320)
+    daum_kp_many = {
+        d.strftime("%Y-%m-%d"): {"personal_bn_krw": float(i), "foreign_bn_krw": float(-i), "institutional_bn_krw": 0.0}
+        for i, d in enumerate(bdays)
+    }
+    daum_kq_many = {
+        d.strftime("%Y-%m-%d"): {"personal_bn_krw": float(i) * 0.5, "foreign_bn_krw": float(-i) * 0.5, "institutional_bn_krw": 0.0}
+        for i, d in enumerate(bdays)
+    }
+    merged_300 = _merge_krx_flow_history([], daum_kp_many, daum_kq_many, max_days=300)
+    assert len(merged_300) == 300
+    assert merged_300[0]["bizdate"] == bdays[-300].strftime("%Y-%m-%d")
+    assert merged_300[-1]["bizdate"] == bdays[-1].strftime("%Y-%m-%d")
+    assert [r["bizdate"] for r in merged_300] == sorted({r["bizdate"] for r in merged_300})
+    span_days = (pd.Timestamp(merged_300[-1]["bizdate"]) - pd.Timestamp(merged_300[0]["bizdate"])).days
+    assert span_days >= 365
 
 
 def test_oecd_sdmx_kor_surveys_parsing_and_lag():

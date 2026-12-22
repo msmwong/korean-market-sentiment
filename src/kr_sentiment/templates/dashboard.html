@@ -129,6 +129,13 @@
       font-weight: 700;
       letter-spacing: 0.02em;
       white-space: nowrap;
+      max-width: 100%;
+    }
+    @media (max-width: 639px) {
+      .badge-tone {
+        white-space: normal;
+        border-radius: 8px;
+      }
     }
     .tone-bullish {
       color: var(--success);
@@ -260,6 +267,7 @@
 
     /* Hard Typography Floor: >= 12px everywhere including SVG text */
     svg text { font-size: 12px; }
+    .text-xs { font-size: 12px !important; line-height: 1.4 !important; }
   </style>
 </head>
 <body>
@@ -559,7 +567,43 @@
           </div>
         </div>
 
-        <div id="t3-flow-history-wrap"></div>
+      </div>
+
+      <!-- Historical KRX Investor Flows by Type (1Y+ Interactive Time-Series) -->
+      <div id="t3-flow-history-card" class="surface-card p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-base sm:text-lg font-bold text-fg">Historical KRX Investor Flows by Type</h2>
+              <p id="t3-fh-subtitle" class="text-xs text-muted mt-0.5">Cumulative net buying from start of selected window · Retail ("Donghak Ants") vs. Foreign &amp; Institutional</p>
+            </div>
+            <span id="t3-fh-source" class="badge-tone tone-neutral font-mono-num">—</span>
+          </div>
+
+          <!-- Compact Responsive Controls Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="t3-fh-market-bar" class="pill-track" role="group" aria-label="KRX market selector"></div>
+              <div id="t3-fh-mode-bar" class="pill-track" role="group" aria-label="KRX flow aggregation mode"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="t3-fh-range-bar" class="pill-track" role="group" aria-label="KRX flow history window"></div>
+              <button id="t3-fh-overlay-btn" type="button" class="ctrl-btn active" onclick="toggleT3FlowOverlay()">KOSPI Overlay</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Window Summary KPI Strip -->
+        <div id="t3-fh-kpi-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+
+        <!-- Interactive Legend Chips + Window Range Label -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div id="t3-fh-legend" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div id="t3-fh-meta" class="text-xs font-mono-num text-muted">—</div>
+        </div>
+
+        <!-- Interactive Bespoke Inline SVG Canvas -->
+        <div id="t3-fh-chart" class="w-full overflow-hidden"></div>
       </div>
 
       <!-- Retail Leverage vs Inverse ("곱버스") Speculation Chart -->
@@ -1066,6 +1110,23 @@
       { id: "ewy_flow_z", label: "EWY Offshore Flow Proxy", css: "--pillar-1", width: 2.0 }
     ];
 
+    const T3_FLOW_RANGES = ["1M", "3M", "6M", "YTD", "1Y", "ALL"];
+    const T3_FLOW_MARKETS = [
+      { id: "kospi", label: "KOSPI" },
+      { id: "kosdaq", label: "KOSDAQ" },
+      { id: "combined", label: "Combined" }
+    ];
+    const T3_FLOW_MODES = [
+      { id: "cumulative", label: "Cumulative" },
+      { id: "rolling20", label: "20D Rolling" },
+      { id: "daily", label: "Daily" }
+    ];
+    const T3_FLOW_SERIES = [
+      { id: "retail", key: "personal_bn_krw", label: "Retail (Ants)", kpiLabel: 'Retail ("Donghak Ants")', css: "--pillar-2", width: 2.3 },
+      { id: "foreign", key: "foreign_bn_krw", label: "Foreign", kpiLabel: "Foreign", css: "--pillar-1", width: 2.3 },
+      { id: "inst", key: "institutional_bn_krw", label: "Institutional", kpiLabel: "Institutional", css: "--pillar-3", width: 2.1 }
+    ];
+
     const T4_WIKI_SERIES = [
       { id: "wiki_fomo_fear_z", label: "KO FOMO vs. Fear Polarity", css: "--pillar-3", width: 2.2 },
       { id: "wiki_attention_heat_z", label: "KO Retail Attention Heat", css: "--pillar-2", width: 2.0 },
@@ -1087,6 +1148,12 @@
 
       t3Range: "5Y",
       t3Hidden: new Set(),
+      t3FlowMarket: "kospi",
+      t3FlowMode: "cumulative",
+      t3FlowRange: "1Y",
+      t3FlowOverlay: true,
+      t3FlowHidden: new Set(),
+      t3FlowHoverSeries: null,
 
       t4Range: "3Y",
       t4Hidden: new Set(),
@@ -2402,6 +2469,53 @@
       else if (STATE.t3Hidden.size < T3_LEV_SERIES.length - 1) STATE.t3Hidden.add(id);
       renderTab3Charts();
     }
+    function setT3FlowMarket(mkt) { STATE.t3FlowMarket = mkt; renderKrxFlowHistory(); }
+    function setT3FlowMode(mode) { STATE.t3FlowMode = mode; renderKrxFlowHistory(); }
+    function setT3FlowRange(r) { STATE.t3FlowRange = r; renderKrxFlowHistory(); }
+    function toggleT3FlowOverlay() { STATE.t3FlowOverlay = !STATE.t3FlowOverlay; renderKrxFlowHistory(); }
+    function toggleT3FlowSeries(id) {
+      STATE.t3FlowHoverSeries = null;
+      if (STATE.t3FlowHidden.has(id)) STATE.t3FlowHidden.delete(id);
+      else if (STATE.t3FlowHidden.size < T3_FLOW_SERIES.length - 1) STATE.t3FlowHidden.add(id);
+      renderKrxFlowHistory();
+    }
+    function hoverT3FlowSeries(id) {
+      STATE.t3FlowHoverSeries = id;
+      const chartEl = document.getElementById("t3-fh-chart");
+      if (!chartEl) return;
+      chartEl.querySelectorAll("[data-fh-series]").forEach(el => {
+        const sid = el.getAttribute("data-fh-series");
+        const isHov = id && sid === id;
+        const isDim = id && sid !== id;
+        const baseOp = el.getAttribute("data-base-op") || "1";
+        el.setAttribute("opacity", isDim ? "0.22" : baseOp);
+        const baseSw = el.getAttribute("data-base-sw");
+        if (baseSw) {
+          el.setAttribute("stroke-width", isHov ? String(parseFloat(baseSw) + 0.7) : baseSw);
+        }
+      });
+    }
+
+    function fmtKrwFlow(bnVal, withCurrency = true, dec = 1) {
+      if (!isNum(bnVal)) return "—";
+      const abs = Math.abs(bnVal);
+      if (abs >= 1000) {
+        return fmtNum(bnVal / 1000, dec, true) + (withCurrency ? "T KRW" : "T");
+      }
+      return fmtNum(bnVal, dec, true) + (withCurrency ? "B KRW" : "B");
+    }
+
+    function fmtKrwAxisTick(bnVal, useTrillion, stepBn) {
+      if (!isNum(bnVal)) return "—";
+      if (Math.abs(bnVal) < 1e-6) return "0";
+      if (useTrillion) {
+        const tStep = stepBn / 1000;
+        const dec = tStep < 1 ? 1 : 0;
+        return fmtNum(bnVal / 1000, dec, true) + "T";
+      }
+      const dec = stepBn < 10 ? 1 : 0;
+      return fmtNum(bnVal, dec, true) + "B";
+    }
 
     function renderDivergingFlowSvg(containerId, flowObj) {
       const container = document.getElementById(containerId);
@@ -2497,52 +2611,509 @@
       renderFlowCards("t3-kospi-flow-cards", kospi);
       renderDivergingFlowSvg("t3-kosdaq-flow-svg", kosdaq);
       renderFlowCards("t3-kosdaq-flow-cards", kosdaq);
+    }
 
-      // Multi-day flow history (if >= 2 sessions)
-      const hist = flows.history || [];
-      const wrap = document.getElementById("t3-flow-history-wrap");
-      if (hist.length >= 2) {
-        const W = getContainerWidth(wrap, 1080, 320);
-        const H = 180, padL = 58, padR = 16, padT = 18, padB = 28;
-        const plotW = W - padL - padR, plotH = H - padT - padB;
-        const slice = hist.slice(-30);
-        const vals = [];
-        slice.forEach(h => {
-          const k = h.kospi || {};
-          [k.personal_bn_krw, k.foreign_bn_krw, k.institutional_bn_krw].forEach(v => { if (isNum(v)) vals.push(v); });
-        });
-        const maxAbs = Math.max(100, ...vals.map(Math.abs)) * 1.1;
-        const yT = niceTicks(-maxAbs, maxAbs, 4);
-        const yScale = v => padT + (1 - (v - yT.lo) / Math.max(yT.hi - yT.lo, 1e-6)) * plotH;
-        const zeroY = yScale(0);
-        const grpW = plotW / slice.length;
-        const bw = Math.max(3, Math.min(14, grpW * 0.25));
-        const cRet = cssVar("--flow-retail"), cFrn = cssVar("--flow-foreign"), cInst = cssVar("--flow-inst");
-        const cZero = cssVar("--zero-line"), cBorder = cssVar("--card-border"), cMuted = cssVar("--muted-foreground");
+    function extractKrxDayFlow(entry, market, key) {
+      if (!entry) return null;
+      if (market === "kospi") {
+        const v = (entry.kospi || {})[key];
+        return isNum(v) ? v : null;
+      }
+      if (market === "kosdaq") {
+        const v = (entry.kosdaq || {})[key];
+        return isNum(v) ? v : null;
+      }
+      const k1 = (entry.kospi || {})[key];
+      const k2 = (entry.kosdaq || {})[key];
+      if (!isNum(k1) && !isNum(k2)) return null;
+      return (isNum(k1) ? k1 : 0) + (isNum(k2) ? k2 : 0);
+    }
 
-        let bars = "";
-        slice.forEach((h, i) => {
-          const cx = padL + (i + 0.5) * grpW;
-          const k = h.kospi || {};
-          [[k.personal_bn_krw, cRet, -1], [k.foreign_bn_krw, cFrn, 0], [k.institutional_bn_krw, cInst, 1]].forEach(([v, col, off]) => {
+    function renderKrxFlowHistory() {
+      const flows = (PAYLOAD.latest && PAYLOAD.latest.krx_live_flows) || {};
+      const hist = Array.isArray(flows.history) ? flows.history : [];
+      const market = STATE.t3FlowMarket || "kospi";
+      const mode = STATE.t3FlowMode || "cumulative";
+      const rangeKey = STATE.t3FlowRange || "1Y";
+      const idxKey = market === "kosdaq" ? "kosdaq" : "kospi";
+      const idxLabel = market === "kosdaq" ? "KOSDAQ" : "KOSPI";
+      const mktLabel = market === "kosdaq" ? "KOSDAQ" : market === "combined" ? "KOSPI + KOSDAQ" : "KOSPI";
+
+      // Source attribution pill
+      const srcEl = document.getElementById("t3-fh-source");
+      if (srcEl) {
+        srcEl.textContent = flows.source || "KRX Daily Investor Flows";
+      }
+
+      // Render controls bars
+      const mktBar = document.getElementById("t3-fh-market-bar");
+      if (mktBar) {
+        mktBar.innerHTML = T3_FLOW_MARKETS.map(m =>
+          `<button type="button" class="pill-btn ${m.id === market ? "active" : ""}" onclick="setT3FlowMarket('${m.id}')">${m.label}</button>`
+        ).join("");
+      }
+      const modeBar = document.getElementById("t3-fh-mode-bar");
+      if (modeBar) {
+        modeBar.innerHTML = T3_FLOW_MODES.map(m =>
+          `<button type="button" class="pill-btn ${m.id === mode ? "active" : ""}" onclick="setT3FlowMode('${m.id}')">${m.label}</button>`
+        ).join("");
+      }
+      const rangeBar = document.getElementById("t3-fh-range-bar");
+      if (rangeBar) {
+        rangeBar.innerHTML = T3_FLOW_RANGES.map(r =>
+          `<button type="button" class="pill-btn font-mono-num ${r === rangeKey ? "active" : ""}" onclick="setT3FlowRange('${r}')">${r}</button>`
+        ).join("");
+      }
+      const ovBtn = document.getElementById("t3-fh-overlay-btn");
+      if (ovBtn) {
+        ovBtn.textContent = `${idxLabel} Overlay`;
+        ovBtn.classList.toggle("active", STATE.t3FlowOverlay);
+        ovBtn.setAttribute("aria-pressed", STATE.t3FlowOverlay ? "true" : "false");
+      }
+
+      const subEl = document.getElementById("t3-fh-subtitle");
+      if (subEl) {
+        if (mode === "cumulative") {
+          subEl.textContent = `Cumulative ${mktLabel} net buying from start of ${rangeKey} window · Retail ("Donghak Ants") vs. Foreign & Institutional`;
+        } else if (mode === "rolling20") {
+          subEl.textContent = `20-session rolling sum of ${mktLabel} net buying · Smooth medium-term positioning trend across investor groups`;
+        } else {
+          subEl.textContent = `Daily ${mktLabel} net buying flows with zero baseline · International sign convention (+ Net Buy / − Net Sell)`;
+        }
+      }
+
+      const chartEl = document.getElementById("t3-fh-chart");
+      const kpiEl = document.getElementById("t3-fh-kpi-strip");
+      const legEl = document.getElementById("t3-fh-legend");
+      const metaEl = document.getElementById("t3-fh-meta");
+      if (!chartEl) return;
+
+      if (hist.length < 2) {
+        if (kpiEl) kpiEl.innerHTML = "";
+        if (legEl) legEl.innerHTML = "";
+        if (metaEl) metaEl.textContent = `${hist.length} session available`;
+        chartEl.innerHTML = `<div class="surface-subtle p-6 text-center text-xs text-muted">At least 2 persisted KRX investor flow sessions are required to render the historical chart.</div>`;
+        return;
+      }
+
+      // Compute full-history daily & exact 20-session rolling sum arrays before window slicing
+      const allDates = hist.map(h => h.bizdate || "");
+      const fullDaily = {};
+      const fullRoll20 = {};
+      T3_FLOW_SERIES.forEach(s => {
+        const arr = hist.map(h => extractKrxDayFlow(h, market, s.key));
+        fullDaily[s.id] = arr;
+        const r20 = new Array(arr.length).fill(null);
+        for (let i = 19; i < arr.length; i++) {
+          let sum = 0;
+          let valid = 0;
+          for (let j = i - 19; j <= i; j++) {
+            if (isNum(arr[j])) { sum += arr[j]; valid++; }
+          }
+          r20[i] = valid >= 15 ? sum : null;
+        }
+        fullRoll20[s.id] = r20;
+      });
+
+      const { start, end } = getSliceIndices(allDates, rangeKey);
+      const dates = allDates.slice(start, end + 1);
+      const n = dates.length;
+
+      // Slice daily, 20D rolling, and compute window cumulative from start of selected window
+      const dailyMap = {};
+      const cumMap = {};
+      const roll20Map = {};
+      const windowTotals = {};
+      const latestRoll20 = {};
+      const latestDaily = {};
+
+      T3_FLOW_SERIES.forEach(s => {
+        const dSlice = fullDaily[s.id].slice(start, end + 1);
+        const rSlice = fullRoll20[s.id].slice(start, end + 1);
+        const cSlice = new Array(n).fill(null);
+        let acc = 0;
+        let seen = false;
+        for (let i = 0; i < n; i++) {
+          if (isNum(dSlice[i])) {
+            acc += dSlice[i];
+            seen = true;
+            cSlice[i] = acc;
+          } else {
+            cSlice[i] = seen ? acc : null;
+          }
+        }
+        dailyMap[s.id] = dSlice;
+        cumMap[s.id] = cSlice;
+        roll20Map[s.id] = rSlice;
+        windowTotals[s.id] = seen ? acc : null;
+        latestRoll20[s.id] = rSlice[n - 1];
+        latestDaily[s.id] = dSlice[n - 1];
+      });
+
+      // Align KOSPI / KOSDAQ index overlay against PAYLOAD.timeseries.dates
+      const ts = PAYLOAD.timeseries || {};
+      const tsDates = ts.dates || [];
+      const tsIdxArr = ts[idxKey] || [];
+      const tsDateMap = new Map();
+      for (let i = 0; i < tsDates.length; i++) {
+        tsDateMap.set(tsDates[i], i);
+      }
+      const overlayVals = dates.map(d => {
+        const ti = tsDateMap.get(d);
+        if (ti === undefined) return null;
+        const v = tsIdxArr[ti];
+        return isNum(v) ? v : null;
+      });
+      const hasOverlayData = overlayVals.some(isNum);
+      const showOverlay = STATE.t3FlowOverlay && hasOverlayData;
+
+      // Render Dynamic Window Summary KPI Strip
+      if (kpiEl) {
+        kpiEl.innerHTML = T3_FLOW_SERIES.map(s => {
+          const tot = windowTotals[s.id];
+          const r20 = latestRoll20[s.id];
+          const dLast = latestDaily[s.id];
+          const hidden = STATE.t3FlowHidden.has(s.id);
+          const dirTag = !isNum(tot) ? "—" : tot >= 0 ? "▲ Net Buy" : "▼ Net Sell";
+          const subDetail = mode === "rolling20"
+            ? `20D Roll: ${fmtKrwFlow(r20, false, 1)}`
+            : `Latest Day: ${isNum(dLast) ? fmtNum(dLast, 1, true) + "B" : "—"}`;
+          return `
+            <div class="surface-subtle px-3.5 py-2.5 flex items-center justify-between gap-2" style="border-left: 3px solid var(${s.css}); opacity: ${hidden ? "0.45" : "1"};">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-fg">
+                  <span class="swatch-sq" style="background-color: var(${s.css});"></span>
+                  <span class="truncate">${escapeHtml(s.kpiLabel)}</span>
+                </div>
+                <div class="text-xs font-mono-num text-muted mt-0.5">${escapeHtml(rangeKey)} Cum · ${escapeHtml(subDetail)}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-mono-num text-base font-bold" style="color:${deltaColor(tot)}">${fmtKrwFlow(tot, true, 1)}</div>
+                <div class="text-xs font-semibold" style="color:${deltaColor(tot)}">${dirTag}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // Render Clickable Legend Chips
+      if (legEl) {
+        const seriesChips = T3_FLOW_SERIES.map(s => `
+          <button type="button"
+            class="legend-item ${STATE.t3FlowHidden.has(s.id) ? "dimmed" : ""}"
+            onclick="toggleT3FlowSeries('${s.id}')"
+            onmouseenter="hoverT3FlowSeries('${s.id}')"
+            onmouseleave="hoverT3FlowSeries(null)">
+            <span class="swatch-sq" style="background-color: var(${s.css});"></span>
+            <span>${escapeHtml(s.label)}</span>
+          </button>
+        `).join("");
+        const ovChip = hasOverlayData ? `
+          <button type="button"
+            class="legend-item ${!STATE.t3FlowOverlay ? "dimmed" : ""}"
+            onclick="toggleT3FlowOverlay()">
+            <span style="display:inline-block;width:14px;height:0;border-top:2px dashed var(--series-kospi);"></span>
+            <span>${escapeHtml(idxLabel)} (Right Axis)</span>
+          </button>
+        ` : "";
+        legEl.innerHTML = seriesChips + ovChip;
+      }
+
+      if (metaEl) {
+        metaEl.textContent = `${dates[0] || "—"} → ${dates[n - 1] || "—"} · ${n} sessions`;
+      }
+
+      // Active visible series & plot values for selected mode
+      const visSeries = T3_FLOW_SERIES.filter(s => !STATE.t3FlowHidden.has(s.id));
+      const modeMap = mode === "cumulative" ? cumMap : mode === "rolling20" ? roll20Map : dailyMap;
+
+      // SVG dimensions (responsive down to 390px mobile with 0px overflow)
+      const W = getContainerWidth(chartEl, 1080, 280);
+      const isNarrow = W < 500;
+      const H = isNarrow ? 300 : 345;
+      const padL = isNarrow ? 58 : 70;
+      const padR = showOverlay ? (isNarrow ? 52 : 64) : 18;
+      const padT = 26;
+      const padB = 30;
+      const plotW = Math.max(120, W - padL - padR);
+      const plotH = H - padT - padB;
+
+      // Determine Daily bar layout (grouped for <= 90 sessions on wide enough plot, stacked diverging otherwise)
+      const slotW = plotW / Math.max(1, n);
+      const useGroupedBars = mode === "daily" && n <= 90 && slotW >= Math.max(1, visSeries.length) * 3.2;
+
+      // Compute Y-axis domain (always anchored to include 0)
+      let minY = 0, maxY = 0;
+      if (mode === "daily" && !useGroupedBars) {
+        for (let i = 0; i < n; i++) {
+          let pSum = 0, nSum = 0;
+          visSeries.forEach(s => {
+            const v = dailyMap[s.id][i];
             if (!isNum(v)) return;
-            const y = yScale(v);
-            bars += `<rect x="${(cx + off * (bw + 1) - bw / 2).toFixed(1)}" y="${Math.min(y, zeroY).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y - zeroY)).toFixed(1)}" fill="${col}" opacity="0.85"/>`;
+            if (v >= 0) pSum += v;
+            else nSum += v;
+          });
+          if (pSum > maxY) maxY = pSum;
+          if (nSum < minY) minY = nSum;
+        }
+      } else {
+        visSeries.forEach(s => {
+          (modeMap[s.id] || []).forEach(v => {
+            if (!isNum(v)) return;
+            if (v < minY) minY = v;
+            if (v > maxY) maxY = v;
           });
         });
-        const grid = yT.ticks.map(t => {
-          const y = yScale(t);
-          const isZ = Math.abs(t) < 1e-6;
-          return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isZ ? cZero : cBorder}" stroke-width="${isZ ? 1.5 : 1}" ${isZ ? "" : 'stroke-dasharray="3 3"'}/>
-                  <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${Math.round(t).toLocaleString()}</text>`;
-        }).join("");
-        wrap.innerHTML = `<div class="pt-2 border-t border-hairline">
-          <div class="text-xs font-bold uppercase tracking-wider text-muted mb-2">Persisted Daily KOSPI Net Flows (${slice.length} Sessions)</div>
-          <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">${grid}${bars}</svg>
-        </div>`;
-      } else {
-        wrap.innerHTML = `<div class="text-xs text-muted pt-1">Multi-day KRX flow history accumulates automatically in <span class="font-mono-num">data/state/krx_investor_flows.json</span> across daily runs (${hist.length} session persisted).</div>`;
       }
+      if (minY === 0 && maxY === 0) { minY = -500; maxY = 500; }
+      const yPad = Math.max((maxY - minY) * 0.08, 50);
+      const yT = niceTicks(minY - yPad, maxY + yPad, 5);
+      const useTrillion = Math.max(Math.abs(yT.lo), Math.abs(yT.hi)) >= 2000;
+
+      const xScale = i => {
+        if (mode === "daily") return padL + (i + 0.5) * slotW;
+        return padL + (i / Math.max(1, n - 1)) * plotW;
+      };
+      const yScale = v => padT + (1 - (v - yT.lo) / Math.max(yT.hi - yT.lo, 1e-6)) * plotH;
+      const zeroY = yScale(0);
+
+      // Right Y-axis for KOSPI / KOSDAQ overlay
+      let ovT = null, yOv = null;
+      if (showOverlay) {
+        const validOv = overlayVals.filter(isNum);
+        const oMin = Math.min(...validOv), oMax = Math.max(...validOv);
+        const oPad = Math.max((oMax - oMin) * 0.08, 10);
+        ovT = niceTicks(oMin - oPad, oMax + oPad, 5);
+        yOv = v => padT + (1 - (v - ovT.lo) / Math.max(ovT.hi - ovT.lo, 1e-6)) * plotH;
+      }
+
+      const cBorder = cssVar("--card-border");
+      const cMuted = cssVar("--muted-foreground");
+      const cZero = cssVar("--zero-line");
+      const cCard = cssVar("--card");
+      const cKospi = cssVar("--series-kospi");
+      const cPrimary = cssVar("--primary");
+
+      // Gridlines & left Y-axis ticks
+      const gridSvg = yT.ticks.map(t => {
+        const y = yScale(t);
+        const isZ = Math.abs(t) < 1e-6;
+        const lbl = fmtKrwAxisTick(t, useTrillion, yT.step);
+        return `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}"
+            stroke="${isZ ? cZero : cBorder}" stroke-width="${isZ ? 1.5 : 1}" ${isZ ? "" : 'stroke-dasharray="3 3"'}/>
+          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="${cMuted}" text-anchor="end" class="font-mono-num">${escapeHtml(lbl)}</text>
+        `;
+      }).join("");
+
+      const zeroLineSvg = (yT.lo <= 0 && yT.hi >= 0)
+        ? `<line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${padL + plotW}" y2="${zeroY.toFixed(1)}" stroke="${cZero}" stroke-width="1.5"/>`
+        : "";
+
+      // Right Y-axis ticks (Index Overlay)
+      let rightAxisSvg = "";
+      if (showOverlay && ovT) {
+        rightAxisSvg = ovT.ticks.map(t => {
+          const y = yOv(t);
+          return `<text x="${padL + plotW + 8}" y="${(y + 4).toFixed(1)}" fill="${cKospi}" text-anchor="start" class="font-mono-num">${fmtNum(t, 0)}</text>`;
+        }).join("");
+      }
+
+      // Axis unit headers (12px floor)
+      const leftUnitHeader = `<text x="${padL - 8}" y="14" fill="${cMuted}" text-anchor="end" class="font-mono-num" style="font-weight:600;">${useTrillion ? "KRW Tn" : "KRW Bn"}</text>`;
+      const rightUnitHeader = showOverlay
+        ? `<text x="${padL + plotW + 8}" y="14" fill="${cKospi}" text-anchor="start" class="font-mono-num" style="font-weight:600;">${escapeHtml(idxLabel)}</text>`
+        : "";
+
+      // Main Flow Series SVG (Bars in Daily mode, Crisp Lines in Cumulative & 20D Rolling modes)
+      let seriesSvg = "";
+      if (mode === "daily") {
+        if (useGroupedBars) {
+          const k = Math.max(1, visSeries.length);
+          const gap = 1;
+          const bw = Math.max(2, Math.min(12, (slotW * 0.80 - gap * (k - 1)) / k));
+          const grpTotalW = k * bw + (k - 1) * gap;
+          for (let i = 0; i < n; i++) {
+            const cx = xScale(i);
+            const leftX = cx - grpTotalW / 2;
+            visSeries.forEach((s, si) => {
+              const v = dailyMap[s.id][i];
+              if (!isNum(v) || Math.abs(v) < 1e-6) return;
+              const col = cssVar(s.css);
+              const isDim = STATE.t3FlowHoverSeries && STATE.t3FlowHoverSeries !== s.id;
+              const y = yScale(v);
+              const bx = leftX + si * (bw + gap);
+              const by = Math.min(y, zeroY);
+              const bh = Math.max(1.2, Math.abs(y - zeroY));
+              seriesSvg += `<rect data-fh-series="${s.id}" data-base-op="0.88" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1.2" fill="${col}" opacity="${isDim ? "0.22" : "0.88"}"/>`;
+            });
+          }
+        } else {
+          const bw = Math.max(1.4, Math.min(8, slotW * 0.78));
+          for (let i = 0; i < n; i++) {
+            const bx = xScale(i) - bw / 2;
+            let posAcc = 0, negAcc = 0;
+            visSeries.forEach(s => {
+              const v = dailyMap[s.id][i];
+              if (!isNum(v) || Math.abs(v) < 1e-6) return;
+              const col = cssVar(s.css);
+              const isDim = STATE.t3FlowHoverSeries && STATE.t3FlowHoverSeries !== s.id;
+              let y0, y1;
+              if (v > 0) {
+                y0 = yScale(posAcc);
+                posAcc += v;
+                y1 = yScale(posAcc);
+              } else {
+                y0 = yScale(negAcc);
+                negAcc += v;
+                y1 = yScale(negAcc);
+              }
+              const by = Math.min(y0, y1);
+              const bh = Math.max(1, Math.abs(y1 - y0));
+              seriesSvg += `<rect data-fh-series="${s.id}" data-base-op="0.86" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" opacity="${isDim ? "0.22" : "0.86"}"/>`;
+            });
+          }
+        }
+      } else {
+        seriesSvg = visSeries.map(s => {
+          const arr = modeMap[s.id] || [];
+          const pts = arr.map((v, i) => isNum(v) ? [xScale(i), yScale(v)] : null);
+          const col = cssVar(s.css);
+          const isHov = STATE.t3FlowHoverSeries === s.id;
+          const isDim = STATE.t3FlowHoverSeries && !isHov;
+          const sw = isHov ? (s.width + 0.7) : s.width;
+          const op = isDim ? 0.22 : 1;
+          let lastPt = null;
+          for (let i = pts.length - 1; i >= 0; i--) { if (pts[i]) { lastPt = pts[i]; break; } }
+          const endDot = lastPt
+            ? `<circle data-fh-series="${s.id}" data-base-op="1" cx="${lastPt[0].toFixed(1)}" cy="${lastPt[1].toFixed(1)}" r="3.5" fill="${col}" stroke="${cCard}" stroke-width="1.5" opacity="${op}"/>`
+            : "";
+          return `<path data-fh-series="${s.id}" data-base-op="1" data-base-sw="${s.width}" d="${buildPath(pts)}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${op}" stroke-linejoin="round" stroke-linecap="round"/>${endDot}`;
+        }).join("");
+      }
+
+      // Index Overlay Path (subtle dashed right-axis line)
+      let overlaySvg = "";
+      if (showOverlay && yOv) {
+        const ovPts = overlayVals.map((v, i) => isNum(v) ? [xScale(i), yOv(v)] : null);
+        overlaySvg = `<path d="${buildPath(ovPts)}" fill="none" stroke="${cKospi}" stroke-width="1.7" stroke-dasharray="5 3" opacity="0.88" stroke-linejoin="round" stroke-linecap="round"/>`;
+      }
+
+      // X-axis date ticks
+      const dTicks = buildDateTicks(dates, isNarrow ? 3 : W < 760 ? 5 : 7);
+      const xAxisSvg = dTicks.map(t =>
+        `<text x="${xScale(t.idx).toFixed(1)}" y="${H - 7}" fill="${cMuted}" text-anchor="middle" class="font-mono-num">${escapeHtml(t.label)}</text>`
+      ).join("");
+
+      const bandW = Math.max(4, slotW);
+      chartEl.innerHTML = `
+        <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">
+          ${gridSvg}
+          ${zeroLineSvg}
+          ${rightAxisSvg}
+          ${leftUnitHeader}
+          ${rightUnitHeader}
+          <rect id="t3fh-band" x="0" y="${padT}" width="${bandW.toFixed(1)}" height="${plotH}" fill="${cPrimary}" opacity="0.08" visibility="hidden"/>
+          ${seriesSvg}
+          ${overlaySvg}
+          ${xAxisSvg}
+          <line id="t3fh-xhair" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${cMuted}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+          <g id="t3fh-dots" visibility="hidden"></g>
+          <rect id="t3fh-ov" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;"/>
+        </svg>
+      `;
+
+      // Interactive Hover Crosshair & Viewport-Clamped Frosted Tooltip
+      const ov = document.getElementById("t3fh-ov");
+      const xh = document.getElementById("t3fh-xhair");
+      const band = document.getElementById("t3fh-band");
+      const dg = document.getElementById("t3fh-dots");
+
+      ov.addEventListener("mousemove", ev => {
+        const rect = ov.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+        let idx;
+        if (mode === "daily") {
+          idx = Math.min(n - 1, Math.max(0, Math.floor((relX / Math.max(1, rect.width)) * n)));
+        } else {
+          idx = Math.round((relX / Math.max(1, rect.width)) * Math.max(0, n - 1));
+        }
+        const cx = xScale(idx);
+        xh.setAttribute("x1", cx.toFixed(1));
+        xh.setAttribute("x2", cx.toFixed(1));
+        xh.setAttribute("visibility", "visible");
+
+        if (mode === "daily") {
+          band.setAttribute("x", (cx - bandW / 2).toFixed(1));
+          band.setAttribute("visibility", "visible");
+        } else {
+          band.setAttribute("visibility", "hidden");
+        }
+
+        let dotsHtml = "";
+        let rowsHtml = "";
+        visSeries.forEach(s => {
+          const col = cssVar(s.css);
+          const dVal = dailyMap[s.id][idx];
+          const cVal = cumMap[s.id][idx];
+          const rVal = roll20Map[s.id][idx];
+          if (mode !== "daily") {
+            const pVal = mode === "cumulative" ? cVal : rVal;
+            if (isNum(pVal)) {
+              dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${yScale(pVal).toFixed(1)}" r="4" fill="${col}" stroke="${cCard}" stroke-width="1.5"/>`;
+            }
+          }
+          const rollLine = mode === "rolling20"
+            ? `<div class="flex items-center justify-between gap-3 text-xs"><span class="text-muted">20D Roll</span><strong class="font-mono-num" style="color:${deltaColor(rVal)}">${fmtKrwFlow(rVal, false, 1)}</strong></div>`
+            : "";
+          rowsHtml += `
+            <div class="py-1 border-b border-hairline last:border-b-0">
+              <div class="flex items-center justify-between gap-3">
+                <span class="flex items-center gap-1.5 font-semibold"><span class="swatch-sq" style="background-color:${col};"></span><span>${escapeHtml(s.label)}</span></span>
+                <span class="font-mono-num font-bold" style="color:${deltaColor(cVal)}">${fmtKrwFlow(cVal, false, 1)} <span class="text-muted font-normal">cum</span></span>
+              </div>
+              <div class="flex items-center justify-between gap-3 text-xs mt-0.5">
+                <span class="text-muted">Daily Net</span>
+                <strong class="font-mono-num" style="color:${deltaColor(dVal)}">${isNum(dVal) ? fmtNum(dVal, 1, true) + "B" : "—"}</strong>
+              </div>
+              ${rollLine}
+            </div>
+          `;
+        });
+
+        let ovHtml = "";
+        if (showOverlay && yOv) {
+          const oVal = overlayVals[idx];
+          if (isNum(oVal)) {
+            dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${yOv(oVal).toFixed(1)}" r="3.6" fill="${cKospi}" stroke="${cCard}" stroke-width="1.5"/>`;
+          }
+          ovHtml = `
+            <div class="flex items-center justify-between gap-3 pt-1.5 mt-1 border-t border-hairline">
+              <span class="flex items-center gap-1.5 font-semibold"><span style="display:inline-block;width:12px;height:0;border-top:2px dashed ${cKospi};"></span><span>${escapeHtml(idxLabel)} Close</span></span>
+              <strong class="font-mono-num">${isNum(oVal) ? fmtNum(oVal, 1) : "—"}</strong>
+            </div>
+          `;
+        }
+
+        dg.innerHTML = dotsHtml;
+        dg.setAttribute("visibility", "visible");
+
+        showTooltip(ev, `
+          <div class="flex items-center justify-between gap-3 pb-1 mb-1 border-b border-hairline">
+            <span class="font-mono-num font-bold">${escapeHtml(dates[idx])}</span>
+            <span class="text-xs font-mono-num text-muted">${escapeHtml(mktLabel)} · ${escapeHtml(rangeKey)}</span>
+          </div>
+          ${rowsHtml}
+          ${ovHtml}
+        `);
+      });
+
+      ov.addEventListener("mouseleave", () => {
+        xh.setAttribute("visibility", "hidden");
+        band.setAttribute("visibility", "hidden");
+        dg.setAttribute("visibility", "hidden");
+        hideTooltip();
+      });
     }
 
     function renderExportsBarChart(dates, expArr) {
@@ -2682,6 +3253,7 @@
 
     function renderTab3() {
       renderLiveKrxFlows();
+      renderKrxFlowHistory();
       renderTab3Charts();
     }
 
