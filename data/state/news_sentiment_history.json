@@ -68,5 +68,15 @@
     "en_count": 35,
     "bullish_pct": 37.7,
     "bearish_pct": 15.9
+  },
+  {
+    "date": "2026-12-23",
+    "sentiment_score": -0.0039,
+    "sentiment_index_100": 49.8,
+    "headline_count": 69,
+    "kr_count": 35,
+    "en_count": 34,
+    "bullish_pct": 27.5,
+    "bearish_pct": 27.5
   }
 ]
