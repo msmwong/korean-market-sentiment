@@ -632,9 +632,22 @@ def test_alert_triggers_dedup_and_jinja_contract(tmp_path: Path):
 
 
 def test_dashboard_builder_placeholders_and_graceful_skip(tmp_path: Path):
-    payload_file = tmp_path / "dashboard_payload.json"
-    payload_file.write_text(json.dumps({"meta": {"project": "KMSI"}, "audit": {}}), encoding="utf-8")
-    out_file = tmp_path / "korean_market_sentiment_dashboard.html"
+    proc_dir = tmp_path / "processed"
+    dist_dir = tmp_path / "dist"
+    proc_dir.mkdir()
+    payload_file = proc_dir / "dashboard_payload.json"
+    payload_file.write_text(
+        json.dumps(
+            {
+                "meta": {"project": "KMSI", "as_of_date": "2026-12-22", "generated_at_utc": "2026-12-22T02:00:00Z"},
+                "latest": {"bad_nan": float("nan"), "bad_inf": float("inf"), "ok": 1.25},
+                "audit": {},
+            },
+            allow_nan=True,
+        ),
+        encoding="utf-8",
+    )
+    out_file = dist_dir / "korean_market_sentiment_dashboard.html"
 
     # Graceful skip when template doesn't exist
     res_missing = build_dashboard(
@@ -657,7 +670,148 @@ def test_dashboard_builder_placeholders_and_graceful_skip(tmp_path: Path):
             missing_template_ok=False,
         )
         assert built is not None and built.exists()
-        assert (tmp_path / "index.html").exists()
+        assert (dist_dir / "index.html").exists()
+        dist_json_path = dist_dir / "dashboard_payload.json"
+        assert dist_json_path.exists()
+
         html = built.read_text(encoding="utf-8")
         assert '"project":"KMSI"' in html
         assert ph not in html
+
+        # Published dist/dashboard_payload.json must be compact & strictly NaN/Inf-free JSON
+        raw_dist_json = dist_json_path.read_text(encoding="utf-8")
+        assert "NaN" not in raw_dist_json and "Infinity" not in raw_dist_json
+        parsed = json.loads(raw_dist_json)
+        assert parsed["meta"]["project"] == "KMSI"
+        assert parsed["latest"]["bad_nan"] is None
+        assert parsed["latest"]["bad_inf"] is None
+        assert parsed["latest"]["ok"] == 1.25
+
+
+def test_serve_endpoints_status_refresh_and_error(tmp_path: Path):
+    import threading
+    import time
+    import urllib.error
+    import urllib.request
+
+    from kr_sentiment.cli import create_dashboard_server
+
+    dist_dir = tmp_path / "dist"
+    proc_dir = tmp_path / "processed"
+    dist_dir.mkdir()
+    proc_dir.mkdir()
+
+    (dist_dir / "index.html").write_text("<html><body>KMSI Local</body></html>", encoding="utf-8")
+    initial_payload = {
+        "meta": {"as_of_date": "2026-12-22", "generated_at_utc": "2026-12-22T01:00:00Z"},
+        "latest": {"kmsi_score": 0.42},
+    }
+    (dist_dir / "dashboard_payload.json").write_text(json.dumps(initial_payload), encoding="utf-8")
+    fallback_payload_path = proc_dir / "dashboard_payload.json"
+    fallback_payload_path.write_text(
+        json.dumps({"meta": {"as_of_date": "2026-12-21", "generated_at_utc": "2026-12-21T01:00:00Z"}}),
+        encoding="utf-8",
+    )
+
+    call_log = []
+    should_fail = {"flag": False}
+
+    def fake_refresh():
+        call_log.append("start")
+        time.sleep(0.05)
+        if should_fail["flag"]:
+            raise RuntimeError("Upstream feed timeout")
+        updated = {
+            "meta": {"as_of_date": "2026-12-23", "generated_at_utc": "2026-12-23T02:30:00Z"},
+            "latest": {"kmsi_score": 0.88, "nan_val": float("nan")},
+        }
+        (dist_dir / "dashboard_payload.json").write_text(
+            json.dumps({"meta": updated["meta"], "latest": {"kmsi_score": 0.88, "nan_val": None}}),
+            encoding="utf-8",
+        )
+        call_log.append("end")
+        return updated
+
+    server = create_dashboard_server(
+        host="127.0.0.1",
+        port=0,
+        dist_dir=dist_dir,
+        payload_path=fallback_payload_path,
+        refresh_fn=fake_refresh,
+    )
+    port = server.server_address[1]
+    base_url = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        # 1. Static / and /dashboard_payload.json with Cache-Control: no-store
+        with urllib.request.urlopen(f"{base_url}/") as resp:
+            assert resp.status == 200
+            assert "KMSI Local" in resp.read().decode("utf-8")
+            assert resp.headers.get("Cache-Control") == "no-store"
+
+        with urllib.request.urlopen(f"{base_url}/dashboard_payload.json?t=999") as resp:
+            assert resp.status == 200
+            assert resp.headers.get("Cache-Control") == "no-store"
+            assert json.loads(resp.read().decode("utf-8"))["meta"]["as_of_date"] == "2026-12-22"
+
+        # 2. GET /api/status reads dist/dashboard_payload.json
+        with urllib.request.urlopen(f"{base_url}/api/status") as resp:
+            assert resp.status == 200
+            assert resp.headers.get("Cache-Control") == "no-store"
+            status_body = json.loads(resp.read().decode("utf-8"))
+            assert status_body == {
+                "ok": True,
+                "mode": "local",
+                "as_of_date": "2026-12-22",
+                "generated_at_utc": "2026-12-22T01:00:00Z",
+            }
+
+        # 3. Fallback to data/processed/dashboard_payload.json when dist JSON is absent
+        (dist_dir / "dashboard_payload.json").unlink()
+        with urllib.request.urlopen(f"{base_url}/api/status") as resp:
+            fallback_status = json.loads(resp.read().decode("utf-8"))
+            assert fallback_status["ok"] is True
+            assert fallback_status["mode"] == "local"
+            assert fallback_status["as_of_date"] == "2026-12-21"
+
+        # 4. Concurrent POST /api/refresh calls serialize cleanly via lock and return exact contract
+        results = []
+
+        def do_post():
+            req = urllib.request.Request(f"{base_url}/api/refresh", data=b"{}", method="POST")
+            with urllib.request.urlopen(req) as resp:
+                results.append((resp.status, json.loads(resp.read().decode("utf-8"))))
+
+        t1 = threading.Thread(target=do_post)
+        t2 = threading.Thread(target=do_post)
+        t1.start()
+        t2.start()
+        t1.join(timeout=5)
+        t2.join(timeout=5)
+
+        assert len(results) == 2
+        # Serialized execution: start -> end -> start -> end (never interleaved)
+        assert call_log == ["start", "end", "start", "end"]
+        for status_code, body in results:
+            assert status_code == 200
+            assert body["ok"] is True
+            assert body["as_of_date"] == "2026-12-23"
+            assert body["generated_at_utc"] == "2026-12-23T02:30:00Z"
+            assert body["payload"]["latest"]["kmsi_score"] == 0.88
+            assert body["payload"]["latest"]["nan_val"] is None
+
+        # 5. Error path returns HTTP 500 with {"ok": false, "error": ...}
+        should_fail["flag"] = True
+        req_err = urllib.request.Request(f"{base_url}/api/refresh", data=b"", method="POST")
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(req_err)
+        assert exc_info.value.code == 500
+        err_body = json.loads(exc_info.value.read().decode("utf-8"))
+        assert err_body["ok"] is False
+        assert "Upstream feed timeout" in err_body["error"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)

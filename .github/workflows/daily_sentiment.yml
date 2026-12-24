@@ -94,7 +94,7 @@ jobs:
 
           mkdir -p data/state dist
           git add -f data/state/*.json 2>/dev/null || true
-          git add dist/korean_market_sentiment_dashboard.html dist/index.html 2>/dev/null || true
+          git add dist/korean_market_sentiment_dashboard.html dist/index.html dist/dashboard_payload.json 2>/dev/null || true
 
           if git diff --staged --quiet; then
             echo "No state or dashboard changes to commit."

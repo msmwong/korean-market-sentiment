@@ -5,8 +5,12 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import threading
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Callable, Dict, List, Optional
+from urllib.parse import urlsplit
 
 from kr_sentiment.alerts import (
     dispatch_email,
@@ -16,11 +20,15 @@ from kr_sentiment.alerts import (
 )
 from kr_sentiment.analytics import build_and_save_payload
 from kr_sentiment.config import (
+    DASHBOARD_DIST_PAYLOAD_PATH,
+    DASHBOARD_HTML_PATH,
+    DASHBOARD_INDEX_PATH,
     DASHBOARD_PAYLOAD_PATH,
     DEFAULT_RECIPIENT_EMAIL,
+    DIST_DIR,
     SENTIMENT_STATE_PATH,
 )
-from kr_sentiment.dashboard_builder import build_dashboard
+from kr_sentiment.dashboard_builder import _sanitize_json_values, build_dashboard
 from kr_sentiment.data_loader import load_all_kmsi_data
 from kr_sentiment.models import compute_kmsi_model
 
@@ -35,13 +43,27 @@ def _load_payload(path: Path = DASHBOARD_PAYLOAD_PATH) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def cmd_run(args: argparse.Namespace) -> int:
-    ds = load_all_kmsi_data(refresh=args.refresh)
+def run_pipeline(refresh: bool = True) -> Dict[str, Any]:
+    """Ingest public feeds, compute KMSI model & analytics, save payload, and rebuild dist/."""
+    ds = load_all_kmsi_data(refresh=refresh)
     model = compute_kmsi_model(ds)
     payload = build_and_save_payload(ds, model, run_causality_check=True)
+    build_dashboard(missing_template_ok=True)
+    if DASHBOARD_DIST_PAYLOAD_PATH.exists():
+        try:
+            return json.loads(DASHBOARD_DIST_PAYLOAD_PATH.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            pass
+    return _sanitize_json_values(payload)
 
-    out_html = build_dashboard(missing_template_ok=True)
-    out_html_msg = str(out_html) if out_html is not None else "(skipped: templates/dashboard.html not yet present)"
+
+def cmd_run(args: argparse.Namespace) -> int:
+    payload = run_pipeline(refresh=args.refresh)
+    out_html_msg = (
+        str(DASHBOARD_HTML_PATH.resolve())
+        if DASHBOARD_HTML_PATH.exists()
+        else "(skipped: templates/dashboard.html not yet present)"
+    )
 
     meta = payload["meta"]
     latest = payload["latest"]
@@ -78,6 +100,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         f"max_abs_diff={audit['causality_max_diff']:.2e}"
     )
     print(f"  Payload JSON   : {DASHBOARD_PAYLOAD_PATH}")
+    print(f"  Dist JSON      : {DASHBOARD_DIST_PAYLOAD_PATH}")
     print(f"  Dashboard HTML : {out_html_msg}")
     return 0
 
@@ -87,7 +110,160 @@ def cmd_dashboard(_args: argparse.Namespace) -> int:
     if out_html is None:
         print("Dashboard build skipped: src/kr_sentiment/templates/dashboard.html is not yet present.")
         return 0
-    print(f"Rebuilt interactive dashboard: {out_html} ({out_html.stat().st_size / 1024:.1f} KB)")
+    print(
+        f"Rebuilt interactive dashboard: {out_html} ({out_html.stat().st_size / 1024:.1f} KB) "
+        f"& {DASHBOARD_DIST_PAYLOAD_PATH}"
+    )
+    return 0
+
+
+def _read_status_metadata(dist_dir: Path, fallback_payload_path: Path) -> Dict[str, Optional[str]]:
+    """Read as_of_date and generated_at_utc from dist/dashboard_payload.json (or fallback)."""
+    for candidate in (dist_dir / "dashboard_payload.json", fallback_payload_path):
+        if not candidate.exists():
+            continue
+        try:
+            data = json.loads(candidate.read_text(encoding="utf-8"))
+            meta = data.get("meta", {}) if isinstance(data, dict) else {}
+            return {
+                "as_of_date": meta.get("as_of_date"),
+                "generated_at_utc": meta.get("generated_at_utc"),
+            }
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {"as_of_date": None, "generated_at_utc": None}
+
+
+class _ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def create_dashboard_server(
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    *,
+    dist_dir: Path = DIST_DIR,
+    payload_path: Path = DASHBOARD_PAYLOAD_PATH,
+    refresh_fn: Optional[Callable[[], Dict[str, Any]]] = None,
+) -> ThreadingHTTPServer:
+    """Create a stdlib ThreadingHTTPServer serving dist/ with /api/status and /api/refresh."""
+    dist_root = Path(dist_dir)
+    fallback_payload = Path(payload_path)
+    refresh_lock = threading.Lock()
+    run_refresh = refresh_fn if refresh_fn is not None else (lambda: run_pipeline(refresh=True))
+
+    class KMSIDashboardHandler(SimpleHTTPRequestHandler):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            self._no_store_sent = False
+            super().__init__(*args, directory=str(dist_root), **kwargs)
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            LOGGER.info("serve %s - " + format, self.address_string(), *args)
+
+        def end_headers(self) -> None:
+            route = urlsplit(self.path).path
+            if not self._no_store_sent and route in (
+                "/",
+                "/index.html",
+                "/korean_market_sentiment_dashboard.html",
+                "/dashboard_payload.json",
+            ):
+                self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+        def _send_json(self, status: int, body: Dict[str, Any]) -> None:
+            encoded = json.dumps(
+                _sanitize_json_values(body),
+                ensure_ascii=False,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode("utf-8")
+            self._no_store_sent = True
+            self.send_response(int(status))
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(encoded)
+
+        def do_GET(self) -> None:
+            self._no_store_sent = False
+            route = urlsplit(self.path).path
+            if route == "/api/status":
+                meta = _read_status_metadata(dist_root, fallback_payload)
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": True,
+                        "mode": "local",
+                        "as_of_date": meta["as_of_date"],
+                        "generated_at_utc": meta["generated_at_utc"],
+                    },
+                )
+                return
+            super().do_GET()
+
+        def do_POST(self) -> None:
+            self._no_store_sent = False
+            route = urlsplit(self.path).path
+            try:
+                content_length = int(self.headers.get("Content-Length", "0") or 0)
+            except ValueError:
+                content_length = 0
+            if content_length > 0:
+                self.rfile.read(content_length)
+
+            if route != "/api/refresh":
+                self._send_json(
+                    HTTPStatus.NOT_FOUND,
+                    {"ok": False, "error": f"Unknown endpoint: {route}"},
+                )
+                return
+
+            with refresh_lock:
+                try:
+                    payload = _sanitize_json_values(run_refresh())
+                    meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "ok": True,
+                            "as_of_date": meta.get("as_of_date"),
+                            "generated_at_utc": meta.get("generated_at_utc"),
+                            "payload": payload,
+                        },
+                    )
+                except Exception as exc:
+                    LOGGER.exception("On-demand KMSI refresh failed")
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"ok": False, "error": str(exc)},
+                    )
+
+    return _ReusableThreadingHTTPServer((host, int(port)), KMSIDashboardHandler)
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    if (
+        (not DASHBOARD_INDEX_PATH.exists() or not DASHBOARD_DIST_PAYLOAD_PATH.exists())
+        and DASHBOARD_PAYLOAD_PATH.exists()
+    ):
+        build_dashboard(missing_template_ok=True)
+
+    server = create_dashboard_server(host=args.host, port=args.port)
+    bind_host, bind_port = server.server_address[:2]
+    print(f"Serving KMSI Dashboard at http://{bind_host}:{bind_port}/")
+    print(f"  Static Dir : {DIST_DIR}")
+    print(f"  Status API : GET  http://{bind_host}:{bind_port}/api/status")
+    print(f"  Refresh API: POST http://{bind_host}:{bind_port}/api/refresh")
+    print("Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down KMSI dashboard server.")
+    finally:
+        server.server_close()
     return 0
 
 
@@ -189,6 +365,14 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     p_dash = sub.add_parser("dashboard", help="Rebuild standalone interactive HTML dashboard from cached payload")
     p_dash.set_defaults(func=cmd_dashboard)
+
+    p_serve = sub.add_parser(
+        "serve",
+        help="Serve dist/ locally with /api/status and POST /api/refresh for one-click live updates",
+    )
+    p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    p_serve.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
+    p_serve.set_defaults(func=cmd_serve)
 
     p_audit = sub.add_parser("audit", help="Print causality audit, provenance scorecard, and backtest diagnostics")
     p_audit.set_defaults(func=cmd_audit)

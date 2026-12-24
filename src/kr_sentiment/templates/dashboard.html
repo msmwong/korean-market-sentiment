@@ -265,6 +265,184 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
+    /* Masthead Refresh CTA & Spin Animation */
+    .refresh-cta-btn {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .refresh-cta-btn:hover {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      filter: brightness(1.08);
+    }
+    .refresh-cta-btn:focus-visible,
+    .ctrl-btn:focus-visible,
+    .kmsi-btn:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    @keyframes kmsi-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .kmsi-spin {
+      display: inline-block;
+      animation: kmsi-spin 0.9s linear infinite;
+    }
+
+    /* Institutional On-Demand Refresh Modal */
+    .kmsi-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background-color: rgba(10, 16, 27, 0.56);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      overflow-y: auto;
+    }
+    .kmsi-modal-backdrop.open { display: flex; }
+    .kmsi-modal-dialog {
+      width: 100%;
+      max-width: 610px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background-color: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 20px 48px rgba(10, 16, 27, 0.28);
+    }
+    .kmsi-refresh-section {
+      background-color: var(--sidebar);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .kmsi-refresh-section h3 {
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    .kmsi-status-banner {
+      border-radius: 8px;
+      padding: 11px 13px;
+      border: 1px solid var(--card-border);
+      background-color: var(--sidebar);
+      font-size: 12px;
+    }
+    .kmsi-status-banner.is-busy {
+      background-color: color-mix(in srgb, var(--primary) 11%, var(--card));
+      border-color: color-mix(in srgb, var(--primary) 38%, transparent);
+    }
+    .kmsi-status-banner.is-success {
+      background-color: color-mix(in srgb, var(--success) 12%, var(--card));
+      border-color: color-mix(in srgb, var(--success) 38%, transparent);
+    }
+    .kmsi-status-banner.is-warning {
+      background-color: color-mix(in srgb, var(--warning) 12%, var(--card));
+      border-color: color-mix(in srgb, var(--warning) 38%, transparent);
+    }
+    .kmsi-status-banner.is-error {
+      background-color: color-mix(in srgb, var(--error) 12%, var(--card));
+      border-color: color-mix(in srgb, var(--error) 38%, transparent);
+    }
+    .kmsi-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease, filter 120ms ease;
+    }
+    .kmsi-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .kmsi-btn-primary {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border: 1px solid var(--primary);
+    }
+    .kmsi-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .kmsi-btn-secondary {
+      background-color: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+    }
+    .kmsi-btn-secondary:hover:not(:disabled) { background-color: var(--accent); }
+    .kmsi-input {
+      width: 100%;
+      background-color: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    .kmsi-input:focus { border-color: var(--primary); }
+    .kmsi-details {
+      background-color: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 9px 11px;
+    }
+    .kmsi-details > summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--foreground);
+      user-select: none;
+    }
+    .kmsi-details > summary::-webkit-details-marker { display: none; }
+    .kmsi-details-chev {
+      display: inline-block;
+      transition: transform 140ms ease;
+      color: var(--muted-foreground);
+    }
+    .kmsi-details[open] .kmsi-details-chev { transform: rotate(90deg); }
+
+    /* Toast Notification */
+    .kmsi-toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 90;
+      max-width: calc(100vw - 32px);
+      min-width: 240px;
+      background-color: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      box-shadow: 0 12px 28px rgba(10, 16, 27, 0.22);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .kmsi-toast.show { display: flex; }
+    .kmsi-toast.toast-success { border-left-color: var(--success); }
+    .kmsi-toast.toast-warning { border-left-color: var(--warning); }
+    .kmsi-toast.toast-error { border-left-color: var(--error); }
+
     /* Hard Typography Floor: >= 12px everywhere including SVG text */
     svg text { font-size: 12px; }
     .text-xs { font-size: 12px !important; line-height: 1.4 !important; }
@@ -293,6 +471,10 @@
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <span id="hdr-regime-badge" class="badge-tone tone-neutral font-mono-num">● —</span>
+          <button id="refresh-open-btn" type="button" class="ctrl-btn refresh-cta-btn" aria-haspopup="dialog" aria-controls="refresh-modal" onclick="openRefreshModal()" title="Trigger an on-demand data refresh">
+            <span id="refresh-btn-icon" aria-hidden="true">↻</span>
+            <span id="refresh-btn-label">Refresh Data</span>
+          </button>
           <button id="theme-toggle-btn" type="button" class="ctrl-btn" onclick="toggleSeoulTheme()" title="Toggle Light (Seoul Paper) / Dark (Namsan Obsidian)">
             <span id="theme-toggle-icon" aria-hidden="true">☾</span>
             <span id="theme-toggle-label">Namsan Obsidian</span>
@@ -904,6 +1086,121 @@
   </footer>
 
   <!-- ====================================================================
+       ON-DEMAND DATA REFRESH MODAL & LIVE TOAST
+       ==================================================================== -->
+  <div id="refresh-modal" class="kmsi-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="refresh-modal-title" aria-hidden="true" onclick="onRefreshBackdropClick(event)">
+    <div class="kmsi-modal-dialog" onclick="event.stopPropagation()">
+      <!-- Modal Header -->
+      <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-hairline">
+        <div class="min-w-0">
+          <div class="text-xs font-bold uppercase tracking-wider text-muted">On-Demand Pipeline Control</div>
+          <h2 id="refresh-modal-title" class="text-base sm:text-lg font-bold text-fg mt-0.5">On-Demand Data Refresh</h2>
+          <div id="refresh-freshness-sub" class="text-xs font-mono-num text-muted mt-1">As-Of: — · Generated: —</div>
+        </div>
+        <button id="refresh-close-btn" type="button" class="ctrl-btn" style="padding: 4px 10px; font-size: 16px; line-height: 1.1;" onclick="closeRefreshModal()" aria-label="Close refresh dialog" title="Close (Esc)">×</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 space-y-4">
+        <!-- Live Status Banner -->
+        <div id="refresh-status-banner" class="kmsi-status-banner" role="status" aria-live="polite">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="refresh-status-pill" class="badge-tone tone-neutral font-mono-num">● Ready</span>
+              <span id="refresh-status-title" class="font-semibold text-fg">Select a refresh method below</span>
+            </div>
+            <a id="refresh-run-link" href="#" target="_blank" rel="noopener noreferrer" class="link-ext font-mono-num text-xs font-semibold hidden">View Actions Run ↗</a>
+          </div>
+          <p id="refresh-status-detail" class="text-xs text-muted mt-1.5">Hot-reloads the freshly generated KMSI dataset directly into all 5 dashboard tabs without leaving this page.</p>
+        </div>
+
+        <!-- Section A: Local Server Live Refresh (auto-shown only when local API is active) -->
+        <div id="refresh-local-section" class="kmsi-refresh-section space-y-2.5 hidden">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-bold text-fg">Local Server Live Refresh</h3>
+            <span class="badge-tone tone-bullish font-mono-num">● LOCAL API</span>
+          </div>
+          <p class="text-xs text-muted">Runs the KMSI Python pipeline on this local server, rebuilds the dataset immediately, and hot-reloads all charts and tables.</p>
+          <div>
+            <button id="refresh-local-btn" type="button" class="kmsi-btn kmsi-btn-primary" onclick="runLocalLiveRefresh()">
+              <span>↻</span>
+              <span>Run Local Live Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Section B: One-Click Cloud Refresh (GitHub Actions) -->
+        <div class="kmsi-refresh-section space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-bold text-fg">One-Click Cloud Refresh (GitHub Actions)</h3>
+            <span class="badge-tone tone-neutral font-mono-num">daily_sentiment.yml</span>
+          </div>
+          <p class="text-xs text-muted">Dispatches <strong>Daily KMSI Sentiment Refresh</strong> on <span class="font-mono-num">msmwong/korean-market-sentiment</span>, polls live progress (~45–60s), and hot-reloads the freshly built dataset straight into this page.</p>
+
+          <label class="flex items-center gap-2 text-xs text-fg cursor-pointer select-none">
+            <input id="refresh-alert-mode" type="checkbox" class="rounded" style="accent-color: var(--primary); width: 14px; height: 14px;" />
+            <span>Also run alert email check (<span class="font-mono-num">auto</span> mode; unchecked = <span class="font-mono-num">dry-run</span> dashboard-only)</span>
+          </label>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="refresh-cloud-btn" type="button" class="kmsi-btn kmsi-btn-primary" onclick="triggerCloudRefresh()">
+              <span>↻</span>
+              <span>Trigger Live Cloud Refresh</span>
+            </button>
+            <a href="https://github.com/msmwong/korean-market-sentiment/actions/workflows/daily_sentiment.yml" target="_blank" rel="noopener noreferrer" class="kmsi-btn kmsi-btn-secondary">
+              <span>Open GitHub Actions UI ↗</span>
+            </a>
+          </div>
+
+          <details id="refresh-pat-details" class="kmsi-details">
+            <summary>
+              <span class="flex items-center gap-1.5">
+                <span class="kmsi-details-chev" aria-hidden="true">▸</span>
+                <span>GitHub Token Setup (saved locally in browser only)</span>
+              </span>
+              <span id="refresh-pat-badge" class="badge-tone tone-neutral font-mono-num" style="padding: 1px 7px;">Not set</span>
+            </summary>
+            <div class="mt-3 pt-3 border-t border-hairline space-y-2.5">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input id="refresh-pat-input" type="password" class="kmsi-input font-mono-num" autocomplete="off" spellcheck="false" placeholder="github_pat_..." aria-label="Fine-Grained GitHub Personal Access Token" />
+                <div class="flex items-center gap-2 shrink-0">
+                  <button id="refresh-pat-save-btn" type="button" class="kmsi-btn kmsi-btn-primary" onclick="saveGithubPat()">Save Token</button>
+                  <button id="refresh-pat-clear-btn" type="button" class="kmsi-btn kmsi-btn-secondary" onclick="clearGithubPat()">Clear</button>
+                </div>
+              </div>
+              <div class="text-xs text-muted space-y-1">
+                <div>1. Create a Fine-Grained PAT at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" class="link-ext font-mono-num">github.com/settings/personal-access-tokens/new</a> scoped to repository <span class="font-mono-num text-fg">korean-market-sentiment</span>.</div>
+                <div>2. Grant permission <strong class="text-fg">Actions: Read and write</strong>. Stored only in browser <span class="font-mono-num">localStorage</span> and sent only to <span class="font-mono-num">api.github.com</span>.</div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Section C: Pull Latest Published Data (No Token Required) -->
+        <div class="kmsi-refresh-section space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-bold text-fg">Pull Latest Published Data (No Token Required)</h3>
+            <span class="badge-tone tone-neutral font-mono-num">Zero-Auth</span>
+          </div>
+          <p class="text-xs text-muted">Fetches the latest published <span class="font-mono-num">dashboard_payload.json</span> from GitHub Pages / GitHub (useful after triggering Actions manually, or when viewing a cached tab or downloaded HTML file).</p>
+          <div>
+            <button id="refresh-pull-btn" type="button" class="kmsi-btn kmsi-btn-secondary" onclick="pullLatestPublishedData()">
+              <span>↓</span>
+              <span>Pull Latest Published Data</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Toast Notification -->
+  <div id="kmsi-toast" class="kmsi-toast" role="status" aria-live="polite" aria-atomic="true">
+    <span id="kmsi-toast-msg" class="font-semibold"></span>
+    <button type="button" class="ctrl-btn" style="padding: 2px 7px; font-size: 12px;" onclick="hideKmsiToast()" aria-label="Dismiss notification">×</button>
+  </div>
+
+  <!-- ====================================================================
        APPLICATION SCRIPT (THEME BOOTSTRAP + BESPOKE INLINE SVG ENGINE)
        ==================================================================== -->
   <script>
@@ -1084,9 +1381,36 @@
     }
 
     /* ==================================================================
-       2. EMBEDDED PAYLOAD & INTERACTIVE APPLICATION STATE
+       2. EMBEDDED PAYLOAD (HOT-RELOADABLE) & INTERACTIVE APPLICATION STATE
        ================================================================== */
-    const PAYLOAD = __KMSI_PAYLOAD__;
+    let PAYLOAD = __KMSI_PAYLOAD__;
+
+    let META = {};
+    let LATEST = {};
+    let TS = {};
+    let EVENTS = [];
+    let COMPONENTS = [];
+    let BREADTH = [];
+    let NEWS = {};
+    let REGIME_STUDY = {};
+    let BACKTEST = {};
+    let AUDIT = {};
+
+    function syncPayloadRefs(nextPayload) {
+      PAYLOAD = nextPayload || {};
+      META = PAYLOAD.meta || {};
+      LATEST = PAYLOAD.latest || {};
+      TS = PAYLOAD.timeseries || {};
+      EVENTS = Array.isArray(PAYLOAD.events) ? PAYLOAD.events : [];
+      COMPONENTS = Array.isArray(PAYLOAD.components) ? PAYLOAD.components : [];
+      BREADTH = Array.isArray(PAYLOAD.breadth_stocks) ? PAYLOAD.breadth_stocks : [];
+      NEWS = PAYLOAD.news_pulse || {};
+      REGIME_STUDY = PAYLOAD.regime_study || {};
+      BACKTEST = PAYLOAD.backtest || {};
+      AUDIT = PAYLOAD.audit || {};
+    }
+
+    syncPayloadRefs(PAYLOAD);
 
     const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y", "ALL"];
 
@@ -1449,6 +1773,11 @@
 
       document.getElementById("footer-meta").innerHTML =
         `Updated ${escapeHtml(meta.generated_at_hkt || "—")} · History ${escapeHtml(meta.history_start || "—")} → ${escapeHtml(meta.as_of_date || "—")}`;
+
+      const freshSub = document.getElementById("refresh-freshness-sub");
+      if (freshSub) {
+        freshSub.textContent = `As-Of: ${meta.as_of_date || "—"} · Generated: ${meta.generated_at_hkt || meta.generated_at_utc || "—"}`;
+      }
     }
 
     function switchTab(tabId) {
@@ -3780,8 +4109,9 @@
     }
 
     function renderComponentsMatrix() {
+      const totalComps = (PAYLOAD.components || []).length;
       const filters = [
-        { id: "all", label: "All (16)" },
+        { id: "all", label: `All (${totalComps})` },
         { id: "pillar_market_internals", label: "P1 Market Internals" },
         { id: "pillar_retail_macro", label: "P2 Retail & Macro" },
         { id: "pillar_search_news", label: "P3 Search & News" }
@@ -3878,7 +4208,501 @@
     }
 
     /* ==================================================================
-       11. BOOTSTRAP, RESIZE & LIVE THEME REPAINT HOOKS
+       11. HOT-RELOAD ENGINE & ON-DEMAND DATA REFRESH CONTROLLER
+       ================================================================== */
+    const REFRESH_CFG = {
+      owner: "msmwong",
+      repo: "korean-market-sentiment",
+      branch: "main",
+      workflow: "daily_sentiment.yml",
+      patStorageKey: "kmsi_github_pat",
+      pagesPayloadUrl: "https://msmwong.github.io/korean-market-sentiment/dashboard_payload.json",
+      rawPayloadUrl: "https://raw.githubusercontent.com/msmwong/korean-market-sentiment/main/dist/dashboard_payload.json",
+      actionsUiUrl: "https://github.com/msmwong/korean-market-sentiment/actions/workflows/daily_sentiment.yml",
+      pollIntervalMs: 5000,
+      maxWorkflowWaitMs: 210000,
+      maxPublishWaitMs: 120000
+    };
+
+    const REFRESH_STATE = {
+      busy: false,
+      localChecked: false,
+      localAvailable: false,
+      toastTimer: null
+    };
+
+    function validatePayloadShape(data) {
+      return !!(
+        data &&
+        typeof data === "object" &&
+        data.meta &&
+        typeof data.meta === "object" &&
+        data.latest &&
+        typeof data.latest === "object" &&
+        data.timeseries &&
+        typeof data.timeseries === "object" &&
+        Array.isArray(data.timeseries.dates)
+      );
+    }
+
+    function applyPayloadUpdate(nextPayload) {
+      if (!validatePayloadShape(nextPayload)) {
+        throw new Error("Received invalid KMSI payload (missing meta, latest, or timeseries.dates).");
+      }
+      hideTooltip();
+      syncPayloadRefs(nextPayload);
+      renderMasthead();
+      renderTab1();
+      renderTab2();
+      renderTab3();
+      renderTab4();
+      renderTab5();
+      renderActiveTab();
+      return {
+        as_of_date: (PAYLOAD.meta && PAYLOAD.meta.as_of_date) || null,
+        generated_at_utc: (PAYLOAD.meta && PAYLOAD.meta.generated_at_utc) || null,
+        generated_at_hkt: (PAYLOAD.meta && PAYLOAD.meta.generated_at_hkt) || null
+      };
+    }
+
+    // Expose clean hot-reload hooks for automation & console verification
+    window.applyPayloadUpdate = applyPayloadUpdate;
+    window.__kmsiTestApplyPayload = applyPayloadUpdate;
+
+    function showKmsiToast(message, tone = "info", durationMs = 4500) {
+      const toast = document.getElementById("kmsi-toast");
+      const msgEl = document.getElementById("kmsi-toast-msg");
+      if (!toast || !msgEl) return;
+      msgEl.textContent = message;
+      toast.className = `kmsi-toast show ${tone === "success" ? "toast-success" : tone === "warning" ? "toast-warning" : tone === "error" ? "toast-error" : ""}`;
+      clearTimeout(REFRESH_STATE.toastTimer);
+      REFRESH_STATE.toastTimer = setTimeout(hideKmsiToast, durationMs);
+    }
+
+    function hideKmsiToast() {
+      const toast = document.getElementById("kmsi-toast");
+      if (toast) toast.classList.remove("show");
+      clearTimeout(REFRESH_STATE.toastTimer);
+    }
+
+    function setRefreshBusy(busy, btnLabel) {
+      REFRESH_STATE.busy = busy;
+      const icon = document.getElementById("refresh-btn-icon");
+      const lbl = document.getElementById("refresh-btn-label");
+      if (icon) icon.classList.toggle("kmsi-spin", busy);
+      if (lbl) lbl.textContent = busy ? (btnLabel || "Refreshing...") : "Refresh Data";
+      ["refresh-local-btn", "refresh-cloud-btn", "refresh-pull-btn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = busy;
+      });
+    }
+
+    function setRefreshStatus(kind, pillText, titleText, detailText, runUrl) {
+      const banner = document.getElementById("refresh-status-banner");
+      const pill = document.getElementById("refresh-status-pill");
+      const title = document.getElementById("refresh-status-title");
+      const detail = document.getElementById("refresh-status-detail");
+      const link = document.getElementById("refresh-run-link");
+      if (!banner || !pill || !title || !detail) return;
+
+      const kindClass = kind === "busy" ? "is-busy"
+        : kind === "success" ? "is-success"
+        : kind === "warning" ? "is-warning"
+        : kind === "error" ? "is-error" : "";
+      banner.className = `kmsi-status-banner ${kindClass}`;
+
+      const pillTone = kind === "success" ? "tone-bullish"
+        : kind === "warning" ? "tone-caution"
+        : kind === "error" ? "tone-bearish" : "tone-neutral";
+      pill.className = `badge-tone ${pillTone} font-mono-num`;
+      pill.textContent = pillText;
+      title.textContent = titleText;
+      detail.textContent = detailText;
+
+      if (link) {
+        if (runUrl) {
+          link.href = runUrl;
+          link.classList.remove("hidden");
+        } else {
+          link.classList.add("hidden");
+          link.removeAttribute("href");
+        }
+      }
+    }
+
+    function getStoredGithubPat() {
+      try { return (localStorage.getItem(REFRESH_CFG.patStorageKey) || "").trim(); } catch (_) { return ""; }
+    }
+
+    function syncPatUi() {
+      const pat = getStoredGithubPat();
+      const badge = document.getElementById("refresh-pat-badge");
+      const input = document.getElementById("refresh-pat-input");
+      if (badge) {
+        if (pat) {
+          badge.className = "badge-tone tone-bullish font-mono-num";
+          badge.textContent = "✓ Saved";
+        } else {
+          badge.className = "badge-tone tone-neutral font-mono-num";
+          badge.textContent = "Not set";
+        }
+      }
+      if (input) {
+        input.value = pat ? pat : "";
+      }
+    }
+
+    function saveGithubPat() {
+      const input = document.getElementById("refresh-pat-input");
+      const val = input ? input.value.trim() : "";
+      if (!val) {
+        setRefreshStatus("warning", "◆ Empty Token", "Please paste a Fine-Grained GitHub PAT first.", "Create one at github.com/settings/personal-access-tokens/new with Actions: Read and write on korean-market-sentiment.");
+        return;
+      }
+      try {
+        localStorage.setItem(REFRESH_CFG.patStorageKey, val);
+      } catch (err) {
+        setRefreshStatus("error", "▼ Storage Blocked", "Browser blocked localStorage access.", "Enable local storage for this site or use 'Open GitHub Actions UI ↗' to run the workflow manually.");
+        return;
+      }
+      syncPatUi();
+      const det = document.getElementById("refresh-pat-details");
+      if (det) det.open = false;
+      setRefreshStatus("success", "✓ Token Saved", "GitHub PAT saved locally in browser storage.", "Click 'Trigger Live Cloud Refresh' to dispatch daily_sentiment.yml and hot-reload results.");
+      showKmsiToast("GitHub PAT saved locally in this browser.", "success");
+    }
+
+    function clearGithubPat() {
+      try { localStorage.removeItem(REFRESH_CFG.patStorageKey); } catch (_) {}
+      syncPatUi();
+      setRefreshStatus("idle", "● Ready", "Saved GitHub token cleared.", "Browser localStorage no longer contains a GitHub PAT.");
+      showKmsiToast("Saved GitHub token cleared.", "info");
+    }
+
+    function isLocalServerHost() {
+      const proto = window.location.protocol;
+      const host = window.location.hostname;
+      return (proto === "http:" || proto === "https:") && (host === "127.0.0.1" || host === "localhost");
+    }
+
+    async function probeLocalServer() {
+      const sec = document.getElementById("refresh-local-section");
+      if (!sec) return false;
+      if (!isLocalServerHost()) {
+        sec.classList.add("hidden");
+        REFRESH_STATE.localAvailable = false;
+        REFRESH_STATE.localChecked = true;
+        return false;
+      }
+      if (REFRESH_STATE.localChecked && REFRESH_STATE.localAvailable) {
+        sec.classList.remove("hidden");
+        return true;
+      }
+      try {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 2500) : null;
+        const res = await fetch("/api/status", { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+        if (timer) clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok === true && data.mode === "local") {
+            REFRESH_STATE.localAvailable = true;
+            REFRESH_STATE.localChecked = true;
+            sec.classList.remove("hidden");
+            return true;
+          }
+        }
+      } catch (_) {}
+      REFRESH_STATE.localAvailable = false;
+      REFRESH_STATE.localChecked = true;
+      sec.classList.add("hidden");
+      return false;
+    }
+
+    function openRefreshModal() {
+      const modal = document.getElementById("refresh-modal");
+      if (!modal) return;
+      renderMasthead();
+      syncPatUi();
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+      probeLocalServer();
+      const closeBtn = document.getElementById("refresh-close-btn");
+      if (closeBtn) closeBtn.focus();
+    }
+
+    function closeRefreshModal() {
+      const modal = document.getElementById("refresh-modal");
+      if (!modal) return;
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      const openBtn = document.getElementById("refresh-open-btn");
+      if (openBtn) openBtn.focus();
+    }
+
+    function onRefreshBackdropClick(ev) {
+      if (ev.target && ev.target.id === "refresh-modal") {
+        closeRefreshModal();
+      }
+    }
+
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "Escape") {
+        const modal = document.getElementById("refresh-modal");
+        if (modal && modal.classList.contains("open")) {
+          closeRefreshModal();
+        }
+      }
+    });
+
+    function sleepMs(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function buildPublishedPayloadCandidates(includeLocalSameOrigin = false) {
+      const bust = `t=${Date.now()}`;
+      const urls = [];
+      if ((window.location.protocol === "http:" || window.location.protocol === "https:") && (includeLocalSameOrigin || !isLocalServerHost())) {
+        urls.push(`./dashboard_payload.json?${bust}`);
+      }
+      urls.push(`${REFRESH_CFG.pagesPayloadUrl}?${bust}`);
+      urls.push(`${REFRESH_CFG.rawPayloadUrl}?${bust}`);
+      return urls;
+    }
+
+    async function fetchPublishedPayload(preferNewerThanUtc, options = {}) {
+      const includeLocalSameOrigin = Boolean(options && options.includeLocalSameOrigin);
+      const stopOnFirstSameOrigin = Boolean(options && options.stopOnFirstSameOrigin);
+      const candidates = buildPublishedPayloadCandidates(includeLocalSameOrigin);
+      let firstValid = null;
+      const errors = [];
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) {
+            errors.push(`${url.split("?")[0]} (HTTP ${res.status})`);
+            continue;
+          }
+          const data = await res.json();
+          if (!validatePayloadShape(data)) {
+            errors.push(`${url.split("?")[0]} (invalid schema)`);
+            continue;
+          }
+          const isNewer = !preferNewerThanUtc || ((data.meta && data.meta.generated_at_utc) !== preferNewerThanUtc);
+          if (!firstValid) firstValid = { data, url };
+          if (isNewer || (stopOnFirstSameOrigin && url.startsWith("./"))) {
+            return { data, url, isNewer };
+          }
+        } catch (err) {
+          errors.push(`${url.split("?")[0]} (${err && err.message ? err.message : "network error"})`);
+        }
+      }
+      if (firstValid) {
+        return { data: firstValid.data, url: firstValid.url, isNewer: false };
+      }
+      throw new Error(errors.length ? `Failed to fetch published payload: ${errors[0]}` : "Could not reach GitHub Pages or GitHub raw payload.");
+    }
+
+    async function runLocalLiveRefresh() {
+      if (REFRESH_STATE.busy) return;
+      setRefreshBusy(true, "Refreshing...");
+      setRefreshStatus("busy", "↻ Running Local", "Executing local KMSI data refresh...", "Fetching public market, KRX flow, BOK macro, Wikipedia, and bilingual RSS feeds on localhost.");
+      try {
+        const res = await fetch("/api/refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        let body = null;
+        try { body = await res.json(); } catch (_) {}
+        if (!res.ok || !body || !body.ok || !body.payload) {
+          const msg = (body && body.error) ? body.error : `Local server returned HTTP ${res.status}.`;
+          throw new Error(msg);
+        }
+        const info = applyPayloadUpdate(body.payload);
+        setRefreshStatus("success", "✓ Updated Live", "Local refresh complete — all 5 tabs updated live!", `As-Of ${info.as_of_date || "—"} · Generated ${info.generated_at_hkt || info.generated_at_utc || "—"}`);
+        showKmsiToast(`Updated live via local server (As-Of ${info.as_of_date || "—"})`, "success");
+      } catch (err) {
+        const msg = err && err.message ? err.message : "Local live refresh failed.";
+        setRefreshStatus("error", "▼ Local Error", "Local server refresh failed.", msg);
+        showKmsiToast(msg, "error");
+      } finally {
+        setRefreshBusy(false);
+      }
+    }
+
+    async function pullLatestPublishedData() {
+      if (REFRESH_STATE.busy) return;
+      const prevGenUtc = (PAYLOAD.meta && PAYLOAD.meta.generated_at_utc) || "";
+      setRefreshBusy(true, "Pulling...");
+      setRefreshStatus("busy", "↻ Pulling Data", "Fetching latest published dashboard_payload.json...", isLocalServerHost() ? "Checking local server /dashboard_payload.json." : "Checking GitHub Pages with automatic fallback to raw.githubusercontent.com.");
+      try {
+        const res = await fetchPublishedPayload(prevGenUtc, {
+          includeLocalSameOrigin: true,
+          stopOnFirstSameOrigin: isLocalServerHost()
+        });
+        const info = applyPayloadUpdate(res.data);
+        if (prevGenUtc && info.generated_at_utc === prevGenUtc) {
+          setRefreshStatus("success", "✓ Up-to-Date", "Already viewing the latest published dataset.", `As-Of ${info.as_of_date || "—"} · Generated ${info.generated_at_hkt || info.generated_at_utc || "—"}`);
+          showKmsiToast(`Already up-to-date (As-Of ${info.as_of_date || "—"})`, "info");
+        } else {
+          setRefreshStatus("success", "✓ Updated Live", "Loaded newer published dataset — all 5 tabs updated!", `As-Of ${info.as_of_date || "—"} · Generated ${info.generated_at_hkt || info.generated_at_utc || "—"}`);
+          showKmsiToast(`Updated live (As-Of ${info.as_of_date || "—"})`, "success");
+        }
+      } catch (err) {
+        const msg = err && err.message ? err.message : "Unable to pull published dataset.";
+        setRefreshStatus("error", "▼ Fetch Failed", "Could not fetch published dashboard_payload.json.", `${msg} Ensure GitHub Pages deployment has published dist/dashboard_payload.json or check your connection.`);
+        showKmsiToast("Could not pull published data.", "error");
+      } finally {
+        setRefreshBusy(false);
+      }
+    }
+
+    async function triggerCloudRefresh() {
+      if (REFRESH_STATE.busy) return;
+      const pat = getStoredGithubPat();
+      if (!pat) {
+        const det = document.getElementById("refresh-pat-details");
+        if (det) det.open = true;
+        const input = document.getElementById("refresh-pat-input");
+        if (input) input.focus();
+        setRefreshStatus("warning", "◆ Token Needed", "Save a Fine-Grained GitHub PAT to dispatch from this page.", "Needs 'Actions: Read and write' on msmwong/korean-market-sentiment, or click 'Open GitHub Actions UI ↗' to trigger without a token.");
+        return;
+      }
+
+      const alertChk = document.getElementById("refresh-alert-mode");
+      const mode = alertChk && alertChk.checked ? "auto" : "dry-run";
+      const prevGenUtc = (PAYLOAD.meta && PAYLOAD.meta.generated_at_utc) || "";
+      const apiBase = `https://api.github.com/repos/${REFRESH_CFG.owner}/${REFRESH_CFG.repo}/actions/workflows/${REFRESH_CFG.workflow}`;
+      const ghHeaders = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": `Bearer ${pat}`,
+        "X-GitHub-Api-Version": "2022-11-28"
+      };
+
+      let trackedRunUrl = null;
+      setRefreshBusy(true, "Dispatching...");
+      setRefreshStatus("busy", "↻ Dispatching", "Dispatching workflow on GitHub Actions...", `Triggering ${REFRESH_CFG.workflow} on branch ${REFRESH_CFG.branch} (mode: ${mode}).`);
+
+      try {
+        const dispatchStart = Date.now() - 8000;
+        const dispRes = await fetch(`${apiBase}/dispatches`, {
+          method: "POST",
+          headers: { ...ghHeaders, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ref: REFRESH_CFG.branch,
+            inputs: { mode: mode, force: "false" }
+          })
+        });
+
+        if (!dispRes.ok) {
+          let ghErr = "";
+          try {
+            const j = await dispRes.json();
+            ghErr = j && j.message ? j.message : "";
+          } catch (_) {}
+          if (dispRes.status === 401 || dispRes.status === 403) {
+            throw new Error(`GitHub rejected the token (HTTP ${dispRes.status}${ghErr ? ": " + ghErr : ""}). Verify your Fine-Grained PAT has 'Actions: Read and write' on ${REFRESH_CFG.owner}/${REFRESH_CFG.repo}.`);
+          }
+          throw new Error(`Dispatch failed (HTTP ${dispRes.status}${ghErr ? ": " + ghErr : ""}).`);
+        }
+
+        // Poll workflow runs every 5s up to 3.5 minutes
+        const pollDeadline = Date.now() + REFRESH_CFG.maxWorkflowWaitMs;
+        let trackedRunId = null;
+        let completedOk = false;
+
+        setRefreshBusy(true, "Running CI...");
+        setRefreshStatus("busy", "↻ Actions Queued", "Workflow dispatched — waiting for GitHub runner...", "Polling workflow_dispatch status every 5 seconds.", REFRESH_CFG.actionsUiUrl);
+
+        while (Date.now() < pollDeadline) {
+          await sleepMs(REFRESH_CFG.pollIntervalMs);
+          const elapsedSec = Math.max(1, Math.round((Date.now() - dispatchStart) / 1000));
+          const runsRes = await fetch(`${apiBase}/runs?event=workflow_dispatch&per_page=5`, {
+            headers: ghHeaders,
+            cache: "no-store"
+          });
+          if (!runsRes.ok) continue;
+          const runsJson = await runsRes.json();
+          const runs = (runsJson && Array.isArray(runsJson.workflow_runs)) ? runsJson.workflow_runs : [];
+
+          let run = trackedRunId ? runs.find(r => r.id === trackedRunId) : null;
+          if (!run) {
+            run = runs.find(r => Date.parse(r.created_at) >= dispatchStart);
+            if (run) {
+              trackedRunId = run.id;
+              trackedRunUrl = run.html_url || REFRESH_CFG.actionsUiUrl;
+            }
+          }
+
+          if (!run) {
+            setRefreshStatus("busy", "↻ Queued", `Waiting for workflow run to register (${elapsedSec}s)...`, "GitHub Actions is scheduling daily_sentiment.yml.", REFRESH_CFG.actionsUiUrl);
+            continue;
+          }
+
+          trackedRunUrl = run.html_url || trackedRunUrl || REFRESH_CFG.actionsUiUrl;
+          if (run.status === "completed") {
+            if (run.conclusion === "success") {
+              completedOk = true;
+              break;
+            }
+            throw new Error(`GitHub Actions run finished with conclusion "${run.conclusion || "failed"}". Click 'View Actions Run ↗' to inspect logs.`);
+          }
+
+          const stateLbl = run.status === "in_progress" ? "Running on GitHub Actions..." : "Queued on GitHub Actions...";
+          setRefreshStatus("busy", `↻ ${run.status === "in_progress" ? "Running" : "Queued"}`, `${stateLbl} (${elapsedSec}s)`, `Run #${run.run_number || run.id} · Refreshing KMSI datasets, running causality audit, and building dashboard.`, trackedRunUrl);
+        }
+
+        if (!completedOk) {
+          setRefreshStatus("warning", "◆ Still Running", "Workflow is taking longer than 3.5 minutes.", "The GitHub Actions job is still running in the cloud. Click 'View Actions Run ↗' and use 'Pull Latest Published Data' once it finishes.", trackedRunUrl || REFRESH_CFG.actionsUiUrl);
+          showKmsiToast("Workflow still running on GitHub Actions.", "warning");
+          return;
+        }
+
+        // Workflow succeeded — poll published dashboard_payload.json until generated_at_utc updates
+        setRefreshBusy(true, "Deploying...");
+        setRefreshStatus("busy", "↻ Deploying", "Deploying GitHub Pages & fetching updated payload...", "Waiting for freshly built dashboard_payload.json (Pages + raw.githubusercontent.com fallback).", trackedRunUrl);
+
+        const pubDeadline = Date.now() + REFRESH_CFG.maxPublishWaitMs;
+        let updatedPayload = null;
+        while (Date.now() < pubDeadline) {
+          try {
+            const pulled = await fetchPublishedPayload(prevGenUtc);
+            if (pulled && pulled.isNewer) {
+              updatedPayload = pulled.data;
+              break;
+            }
+          } catch (_) {}
+          await sleepMs(REFRESH_CFG.pollIntervalMs);
+        }
+
+        if (updatedPayload) {
+          const info = applyPayloadUpdate(updatedPayload);
+          setRefreshStatus("success", "✓ Updated Live", "Updated live from GitHub Actions!", `As-Of ${info.as_of_date || "—"} · Generated ${info.generated_at_hkt || info.generated_at_utc || "—"}`, trackedRunUrl);
+          showKmsiToast(`KMSI refreshed live (As-Of ${info.as_of_date || "—"})`, "success");
+        } else {
+          // Final fallback fetch even if generated_at_utc matched (e.g. CDN lag)
+          try {
+            const lastTry = await fetchPublishedPayload("");
+            const info = applyPayloadUpdate(lastTry.data);
+            setRefreshStatus("success", "✓ Completed", "Workflow succeeded — dataset synced.", `As-Of ${info.as_of_date || "—"} · Generated ${info.generated_at_hkt || info.generated_at_utc || "—"}. If Pages CDN is still propagating, click 'Pull Latest Published Data' shortly.`, trackedRunUrl);
+            showKmsiToast(`Workflow completed (As-Of ${info.as_of_date || "—"})`, "success");
+          } catch (_) {
+            setRefreshStatus("warning", "◆ CDN Lag", "Workflow succeeded; Pages CDN is still propagating.", "Click 'Pull Latest Published Data' in ~15 seconds to hot-reload the newly built dataset.", trackedRunUrl);
+            showKmsiToast("Workflow succeeded — pull data in ~15s.", "warning");
+          }
+        }
+      } catch (err) {
+        const msg = err && err.message ? err.message : "Cloud refresh encountered an error.";
+        setRefreshStatus("error", "▼ Cloud Error", "Cloud refresh could not complete.", msg, trackedRunUrl);
+        showKmsiToast("Cloud refresh failed — see modal details.", "error");
+      } finally {
+        setRefreshBusy(false);
+      }
+    }
+
+    /* ==================================================================
+       12. BOOTSTRAP, RESIZE & LIVE THEME REPAINT HOOKS
        ================================================================== */
     initSeoulTheme();
     renderMasthead();

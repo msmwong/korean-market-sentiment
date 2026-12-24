@@ -21,6 +21,7 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 DASHBOARD_PAYLOAD_PATH = PROCESSED_DATA_DIR / "dashboard_payload.json"
 DASHBOARD_HTML_PATH = DIST_DIR / "korean_market_sentiment_dashboard.html"
 DASHBOARD_INDEX_PATH = DIST_DIR / "index.html"
+DASHBOARD_DIST_PAYLOAD_PATH = DIST_DIR / "dashboard_payload.json"
 
 KRX_FLOWS_STATE_PATH = STATE_DIR / "krx_investor_flows.json"
 NEWS_HISTORY_STATE_PATH = STATE_DIR / "news_sentiment_history.json"

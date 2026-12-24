@@ -88,15 +88,29 @@ kr-sentiment audit
 kr-sentiment weekly --mode dry-run
 kr-sentiment alert --mode dry-run --force
 
-# 5. Run full unit & causality test suite
+# 5. Serve dashboard locally with one-click live POST /api/refresh support
+kr-sentiment serve --host 127.0.0.1 --port 8765
+
+# 6. Run full unit & causality test suite
 pytest -v
 ```
 
 ---
 
+## On-Demand Update Trigger
+
+The dashboard header includes a **`↻ Refresh Data`** button opening an on-demand refresh modal with four seamless paths:
+
+1. **Cloud One-Click Refresh (GitHub Actions)**: Trigger `.github/workflows/daily_sentiment.yml` directly from the hosted GitHub Pages dashboard using a fine-grained GitHub PAT (`actions: write`, stored locally in your browser's `localStorage` only), monitor workflow progress in real time, and hot-reload the newly published `dist/dashboard_payload.json` in place without losing your active tab or zoom state.
+2. **Zero-Token Pull Latest Published Data**: Click **Pull Latest Published Data** to fetch `dashboard_payload.json` with `Cache-Control: no-store` from GitHub Pages (no token required) and immediately update all charts, gauges, and tables in place.
+3. **Local Interactive Server (`kr-sentiment serve`)**: Run `kr-sentiment serve --host 127.0.0.1 --port 8765` and open `http://127.0.0.1:8765/`. The Refresh modal auto-detects `GET /api/status` and executes a serialized live `POST /api/refresh` pipeline rebuild (`dist/index.html`, `dist/korean_market_sentiment_dashboard.html`, and `dist/dashboard_payload.json`) directly from the UI.
+4. **GitHub Actions UI**: Open the repository's **Actions → Daily KMSI Sentiment Refresh & Extreme Alerts → Run workflow** button directly from the modal's quick link.
+
+---
+
 ## Automated HKT Workflows & GitHub Pages
 
-- **Daily Market Refresh & Extreme Alerts** (`.github/workflows/daily_sentiment.yml`): Runs **Mon–Sat 06:00 AM HKT** (`0 22 * * 0-5` UTC), refreshes all feeds, rebuilds & deploys `dist/` to GitHub Pages, and dispatches SHA-256 deduplicated alerts only when an extreme condition triggers (`KMSI ≥ +1.50σ / ≤ −1.50σ`, regime transition, `|Momentum| ≥ 1.75σ`, or `|P1 − P2| ≥ 2.0σ` / any pillar `≥ 2.0σ`).
+- **Daily Market Refresh & Extreme Alerts** (`.github/workflows/daily_sentiment.yml`): Runs **Mon–Sat 06:00 AM HKT** (`0 22 * * 0-5` UTC), refreshes all feeds, rebuilds & deploys `dist/` (including `dist/dashboard_payload.json` for in-place hot-reload) to GitHub Pages, and dispatches SHA-256 deduplicated alerts only when an extreme condition triggers (`KMSI ≥ +1.50σ / ≤ −1.50σ`, regime transition, `|Momentum| ≥ 1.75σ`, or `|P1 − P2| ≥ 2.0σ` / any pillar `≥ 2.0σ`).
 - **Weekly Executive Briefing** (`.github/workflows/weekly_briefing.yml`): Runs **Monday 07:30 AM HKT** (`30 23 * * 0` UTC).
 - **SMTP Secrets** (Repository Settings → Secrets → Actions): `SMTP_HOST`, `SMTP_PORT` (`587`), `SMTP_USER`, `SMTP_PASS` (or `GMAIL_APP_PASSWORD`), `ALERT_TO_EMAIL`. Automatically falls back to `--mode dry-run` when secrets are unset.
 - **Live Hosted Dashboard**: [https://msmwong.github.io/korean-market-sentiment/](https://msmwong.github.io/korean-market-sentiment/)

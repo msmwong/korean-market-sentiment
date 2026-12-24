@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from kr_sentiment.config import (
     ALERT_HISTORY_PATH,
+    DASHBOARD_DIST_PAYLOAD_PATH,
     DASHBOARD_HTML_PATH,
     DASHBOARD_INDEX_PATH,
     DASHBOARD_PAYLOAD_PATH,
@@ -55,7 +56,7 @@ def build_dashboard(
     template_path: Union[str, Path] = TEMPLATE_PATH,
     missing_template_ok: bool = True,
 ) -> Optional[Path]:
-    """Inject dashboard_payload.json into dashboard.html and emit dist HTML + dist/index.html.
+    """Inject dashboard_payload.json into dashboard.html and emit dist HTML + dist/index.html + dist/dashboard_payload.json.
 
     If `dashboard.html` does not exist yet and `missing_template_ok=True`, logs a clear message
     and returns None without crashing the pipeline.
@@ -97,5 +98,24 @@ def build_dashboard(
     elif out_file.name == "korean_market_sentiment_dashboard.html":
         (out_file.parent / "index.html").write_text(rendered, encoding="utf-8")
 
-    LOGGER.info("Built KMSI dashboard HTML at %s (%.1f KB)", out_file, out_file.stat().st_size / 1024.0)
+    dist_payload_path = (
+        DASHBOARD_DIST_PAYLOAD_PATH
+        if out_file.resolve() == DASHBOARD_HTML_PATH.resolve()
+        else out_file.parent / "dashboard_payload.json"
+    )
+    sanitized_json = json.dumps(
+        _sanitize_json_values(payload),
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+    dist_payload_path.write_text(sanitized_json, encoding="utf-8")
+
+    LOGGER.info(
+        "Built KMSI dashboard HTML at %s (%.1f KB) and payload JSON at %s (%.1f KB)",
+        out_file,
+        out_file.stat().st_size / 1024.0,
+        dist_payload_path,
+        dist_payload_path.stat().st_size / 1024.0,
+    )
     return out_file.resolve()
