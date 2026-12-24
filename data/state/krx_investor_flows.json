@@ -3876,27 +3876,27 @@
   {
     "bizdate": "2026-12-23",
     "kospi": {
-      "personal_bn_krw": -691.7,
-      "foreign_bn_krw": 113.2,
-      "institutional_bn_krw": 584.2
+      "personal_bn_krw": -1004.4,
+      "foreign_bn_krw": 20.6,
+      "institutional_bn_krw": 956.1
     },
     "kosdaq": {
-      "personal_bn_krw": 128.6,
-      "foreign_bn_krw": -100.9,
-      "institutional_bn_krw": -28.7
+      "personal_bn_krw": 104.2,
+      "foreign_bn_krw": -88.9,
+      "institutional_bn_krw": -32.0
     }
   },
   {
     "bizdate": "2026-12-24",
     "kospi": {
-      "personal_bn_krw": -172.9,
-      "foreign_bn_krw": -107.9,
-      "institutional_bn_krw": 264.0
+      "personal_bn_krw": -454.7,
+      "foreign_bn_krw": -285.2,
+      "institutional_bn_krw": 714.3
     },
     "kosdaq": {
-      "personal_bn_krw": 34.5,
-      "foreign_bn_krw": 12.9,
-      "institutional_bn_krw": -6.4
+      "personal_bn_krw": 64.6,
+      "foreign_bn_krw": -4.0,
+      "institutional_bn_krw": -17.9
     }
   }
 ]
