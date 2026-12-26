@@ -101,12 +101,12 @@
   },
   {
     "date": "2026-12-26",
-    "sentiment_score": 0.0593,
-    "sentiment_index_100": 53.0,
+    "sentiment_score": 0.0498,
+    "sentiment_index_100": 52.5,
     "headline_count": 70,
     "kr_count": 35,
     "en_count": 35,
-    "bullish_pct": 20.0,
+    "bullish_pct": 18.6,
     "bearish_pct": 11.4
   }
 ]
