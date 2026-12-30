@@ -1,18 +1,5 @@
 [
   {
-    "bizdate": "2025-10-10",
-    "kospi": {
-      "personal_bn_krw": -502.2,
-      "foreign_bn_krw": 1059.2,
-      "institutional_bn_krw": -593.6
-    },
-    "kosdaq": {
-      "personal_bn_krw": -131.0,
-      "foreign_bn_krw": 243.5,
-      "institutional_bn_krw": -87.1
-    }
-  },
-  {
     "bizdate": "2025-10-13",
     "kospi": {
       "personal_bn_krw": 1164.9,
@@ -3889,14 +3876,27 @@
   {
     "bizdate": "2026-12-29",
     "kospi": {
-      "personal_bn_krw": 518.0,
-      "foreign_bn_krw": -410.3,
-      "institutional_bn_krw": -89.7
+      "personal_bn_krw": 523.7,
+      "foreign_bn_krw": -418.0,
+      "institutional_bn_krw": -87.9
     },
     "kosdaq": {
-      "personal_bn_krw": -190.7,
-      "foreign_bn_krw": 173.1,
-      "institutional_bn_krw": 45.0
+      "personal_bn_krw": -177.9,
+      "foreign_bn_krw": 169.7,
+      "institutional_bn_krw": 53.0
+    }
+  },
+  {
+    "bizdate": "2026-12-30",
+    "kospi": {
+      "personal_bn_krw": 478.7,
+      "foreign_bn_krw": -164.3,
+      "institutional_bn_krw": -318.9
+    },
+    "kosdaq": {
+      "personal_bn_krw": -43.7,
+      "foreign_bn_krw": -2.8,
+      "institutional_bn_krw": 36.5
     }
   }
 ]
