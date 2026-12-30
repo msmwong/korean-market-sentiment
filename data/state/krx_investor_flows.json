@@ -3889,14 +3889,14 @@
   {
     "bizdate": "2026-12-30",
     "kospi": {
-      "personal_bn_krw": 685.6,
-      "foreign_bn_krw": -223.0,
-      "institutional_bn_krw": -463.5
+      "personal_bn_krw": 722.8,
+      "foreign_bn_krw": -244.5,
+      "institutional_bn_krw": -478.9
     },
     "kosdaq": {
-      "personal_bn_krw": -61.8,
-      "foreign_bn_krw": -4.0,
-      "institutional_bn_krw": 48.0
+      "personal_bn_krw": -75.3,
+      "foreign_bn_krw": 5.3,
+      "institutional_bn_krw": 53.0
     }
   }
 ]
