@@ -151,12 +151,12 @@
   },
   {
     "date": "2027-01-01",
-    "sentiment_score": 0.1032,
-    "sentiment_index_100": 55.2,
+    "sentiment_score": 0.082,
+    "sentiment_index_100": 54.1,
     "headline_count": 69,
     "kr_count": 35,
     "en_count": 34,
-    "bullish_pct": 23.2,
-    "bearish_pct": 8.7
+    "bullish_pct": 21.7,
+    "bearish_pct": 10.1
   }
 ]
